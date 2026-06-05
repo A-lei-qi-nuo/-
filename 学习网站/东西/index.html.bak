@@ -1,0 +1,1796 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>神里孤舟的学习网站</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        
+        :root {
+            --bg-primary: #0a0a0a;
+            --bg-secondary: #141414;
+            --bg-tertiary: #1a1a1a;
+            --bg-card: #1f1f1f;
+            --text-primary: #ffffff;
+            --text-secondary: #a0a0a0;
+            --text-muted: #666666;
+            --border-color: #2a2a2a;
+            --accent-color: #ffffff;
+            --accent-hover: #e0e0e0;
+            --success: #4ade80;
+            --error: #f87171;
+            --warning: #fbbf24;
+            --accent: #60a5fa;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            line-height: 1.6;
+            min-height: 100vh;
+        }
+        
+        .container {
+            max-width: 1600px;
+            margin: 0 auto;
+            padding: 15px;
+        }
+        
+        /* ===== Header ===== */
+        header {
+            text-align: center;
+            padding: 18px 0;
+            border-bottom: 1px solid var(--border-color);
+            margin-bottom: 15px;
+        }
+        
+        header h1 {
+            font-size: 1.6rem;
+            font-weight: 300;
+            letter-spacing: 2px;
+            margin-bottom: 4px;
+        }
+        
+        header p {
+            color: var(--text-secondary);
+            font-size: 0.85rem;
+        }
+
+        /* ===== Main Layout ===== */
+        .main-layout {
+            display: grid;
+            grid-template-columns: 220px 1fr 400px;
+            gap: 15px;
+            align-items: start;
+            transition: grid-template-columns 0.25s ease;
+        }
+        .main-layout.sidebar-collapsed {
+            grid-template-columns: 0px 1fr 400px;
+        }
+        .main-layout.sidebar-collapsed .sidebar {
+            opacity: 0;
+            pointer-events: none;
+            overflow: hidden;
+        }
+        
+        /* 展开目录按钮 */
+        .sidebar-expand-btn {
+            position: fixed;
+            left: 0;
+            top: 80px;
+            width: 28px;
+            height: 40px;
+            background: rgba(20, 20, 20, 0.85);
+            backdrop-filter: blur(4px);
+            border: 1px solid rgba(42, 42, 42, 0.6);
+            border-left: none;
+            border-radius: 0 6px 6px 0;
+            color: var(--text-muted);
+            cursor: pointer;
+            font-size: 0.8rem;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            z-index: 20;
+            transition: all 0.2s;
+            padding: 0;
+        }
+        .sidebar-expand-btn:hover {
+            background: var(--bg-tertiary);
+            color: var(--text-primary);
+        }
+        .main-layout.sidebar-collapsed .sidebar-expand-btn {
+            display: flex;
+        }
+        
+        @media (max-width: 1200px) {
+            .main-layout { grid-template-columns: 1fr; }
+            .main-layout.sidebar-collapsed { grid-template-columns: 1fr; }
+        }
+
+        /* ===== Left Sidebar ===== */
+        .sidebar {
+            background: var(--bg-secondary);
+            border-radius: 8px;
+            border: 1px solid var(--border-color);
+            position: sticky;
+            top: 80px;
+            max-height: calc(100vh - 110px);
+            overflow-y: auto;
+            overflow-x: hidden;
+            z-index: 10;
+            transition: opacity 0.25s ease;
+            scrollbar-width: thin;
+            scrollbar-color: var(--text-muted) var(--bg-secondary);
+        }
+        .sidebar::-webkit-scrollbar {
+            width: 5px;
+        }
+        .sidebar::-webkit-scrollbar-track {
+            background: var(--bg-secondary);
+        }
+        .sidebar::-webkit-scrollbar-thumb {
+            background: var(--text-muted);
+            border-radius: 3px;
+        }
+        .sidebar::-webkit-scrollbar-thumb:hover {
+            background: var(--text-secondary);
+        }
+        .sidebar::-webkit-scrollbar-button {
+            display: none;
+        }
+        
+        .sidebar h3 {
+            font-size: 0.75rem;
+            text-transform: uppercase;
+            letter-spacing: 1.5px;
+            color: var(--text-muted);
+            padding: 14px 15px 10px;
+            border-bottom: 1px solid var(--border-color);
+            position: sticky;
+            top: 0;
+            background: var(--bg-secondary);
+            z-index: 1;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .sidebar-toggle {
+            background: transparent;
+            border: 1px solid var(--border-color);
+            color: var(--text-muted);
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 0.75rem;
+            padding: 2px 6px;
+            line-height: 1;
+        }
+        .sidebar-toggle:hover { color: var(--text-primary); border-color: var(--text-muted); }
+        
+        .module-list {
+            list-style: none;
+            padding: 8px;
+        }
+        
+        .module-item { margin-bottom: 3px; }
+        
+        .module-btn {
+            width: 100%;
+            text-align: left;
+            padding: 9px 12px;
+            background: transparent;
+            border: 1px solid transparent;
+            color: var(--text-secondary);
+            cursor: pointer;
+            border-radius: 6px;
+            transition: all 0.15s;
+            font-size: 0.85rem;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            position: relative;
+        }
+        
+        .module-btn:hover {
+            background: var(--bg-tertiary);
+            color: var(--text-primary);
+        }
+        
+        .module-btn.active {
+            background: rgba(255,255,255,0.08);
+            color: var(--text-primary);
+            font-weight: 500;
+        }
+        
+        .module-btn.active::before {
+            content: '';
+            position: absolute;
+            left: 0;
+            top: 50%;
+            transform: translateY(-50%);
+            width: 3px;
+            height: 60%;
+            background: var(--text-primary);
+            border-radius: 0 2px 2px 0;
+        }
+        
+        .module-btn.exam-nav {
+            background: rgba(96, 165, 250, 0.1);
+            border: 1px solid rgba(96, 165, 250, 0.2);
+            color: var(--accent);
+        }
+        .module-btn.exam-nav:hover {
+            background: rgba(96, 165, 250, 0.2);
+        }
+        .module-btn.exam-nav.active {
+            background: rgba(96, 165, 250, 0.25);
+            color: var(--accent);
+        }
+        .module-btn.exam-nav.active::before {
+            background: var(--accent);
+        }
+
+        /* ===== Content Area ===== */
+        .content-area {
+            background: var(--bg-secondary);
+            border-radius: 8px;
+            border: 1px solid var(--border-color);
+            min-width: 0;
+            overflow-y: auto;
+            max-height: calc(100vh - 110px);
+            scrollbar-width: thin;
+            scrollbar-color: var(--text-muted) var(--bg-secondary);
+        }
+        .content-area::-webkit-scrollbar {
+            width: 5px;
+        }
+        .content-area::-webkit-scrollbar-track {
+            background: var(--bg-secondary);
+        }
+        .content-area::-webkit-scrollbar-thumb {
+            background: var(--text-muted);
+            border-radius: 3px;
+        }
+        .content-area::-webkit-scrollbar-thumb:hover {
+            background: var(--text-secondary);
+        }
+        .content-area::-webkit-scrollbar-button {
+            display: none;
+        }
+        
+        .content-header {
+            padding: 15px 20px;
+            border-bottom: 1px solid var(--border-color);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-shrink: 0;
+        }
+        
+        .content-header h2 {
+            font-size: 1.05rem;
+            font-weight: 400;
+        }
+        
+        .progress-bar {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-size: 0.8rem;
+            color: var(--text-secondary);
+        }
+        
+        .progress-track {
+            width: 120px;
+            height: 4px;
+            background: var(--bg-tertiary);
+            border-radius: 2px;
+            overflow: hidden;
+        }
+        
+        .progress-fill {
+            height: 100%;
+            background: var(--text-primary);
+            transition: width 0.3s;
+        }
+        
+        .content-body {
+            padding: 20px;
+        }
+
+        /* Knowledge Content */
+        .knowledge-section { margin-bottom: 25px; }
+        .knowledge-section h3 {
+            font-size: 1rem;
+            font-weight: 500;
+            margin-bottom: 12px;
+            padding-bottom: 8px;
+            border-bottom: 1px solid var(--border-color);
+        }
+        .knowledge-section p {
+            color: var(--text-secondary);
+            margin-bottom: 12px;
+            line-height: 1.8;
+            font-size: 0.88rem;
+        }
+        .knowledge-section ul, .knowledge-section ol {
+            color: var(--text-secondary); margin-bottom: 12px; padding-left: 25px;
+        }
+        .knowledge-section li { margin-bottom: 6px; line-height: 1.7; }
+        
+        /* Python代码小窗口 */
+        .python-code-window {
+            background: #0d1117;
+            border: 1px solid #30363d;
+            border-radius: 10px;
+            margin: 16px 0;
+            overflow: hidden;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+        }
+        .python-code-header {
+            background: #161b22;
+            padding: 8px 14px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            border-bottom: 1px solid #30363d;
+        }
+        .python-code-dots {
+            display: flex;
+            gap: 5px;
+        }
+        .python-code-dots span {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+        }
+        .python-code-dots span:nth-child(1) { background: #ff5f56; }
+        .python-code-dots span:nth-child(2) { background: #ffbd2e; }
+        .python-code-dots span:nth-child(3) { background: #27c93f; }
+        .python-code-title {
+            font-size: 0.78rem;
+            color: var(--text-muted);
+            margin-left: 6px;
+            font-weight: 500;
+        }
+        .python-code-body {
+            padding: 16px 18px;
+            font-family: 'Consolas', 'Monaco', 'Courier New', monospace;
+            font-size: 0.88rem;
+            line-height: 1.7;
+            color: #c9d1d9;
+            overflow-x: auto;
+            white-space: pre;
+        }
+        .python-code-body code {
+            font-family: inherit;
+            background: transparent;
+            padding: 0;
+        }
+        .python-code-body .keyword { color: #ff7b72; }
+        .python-code-body .function { color: #d2a8ff; }
+        .python-code-body .string { color: #a5d6ff; }
+        .python-code-body .number { color: #79c0ff; }
+        .python-code-body .comment { color: #8b949e; font-style: italic; }
+        .python-code-body .builtin { color: #ffa657; }
+        
+        /* 编程题样式 */
+        .programming-area {
+            margin: 12px 0;
+        }
+        .programming-area .programming-code {
+            background: #0d1117;
+            border: 1px solid #30363d;
+            border-radius: 8px;
+            padding: 14px 16px;
+            font-family: 'Consolas', 'Monaco', 'Courier New', monospace;
+            font-size: 0.85rem;
+            line-height: 1.6;
+            color: #c9d1d9;
+            overflow-x: auto;
+            white-space: pre;
+            margin-bottom: 8px;
+        }
+        .programming-hint {
+            font-size: 0.8rem;
+            color: var(--text-muted);
+            padding: 6px 10px;
+            background: var(--bg-tertiary);
+            border-radius: 4px;
+            margin-bottom: 10px;
+        }
+        .programming-editor {
+            width: 100%;
+            min-height: 120px;
+            background: #0d1117;
+            border: 1px solid #30363d;
+            border-radius: 8px;
+            padding: 12px 14px;
+            font-family: 'Consolas', 'Monaco', 'Courier New', monospace;
+            font-size: 0.85rem;
+            line-height: 1.6;
+            color: #c9d1d9;
+            resize: vertical;
+            margin-bottom: 10px;
+            outline: none;
+        }
+        .programming-editor:focus {
+            border-color: #58a6ff;
+        }
+        .programming-editor::placeholder {
+            color: #666;
+        }
+        .programming-submit-btn {
+            background: #238636;
+            color: #fff;
+            border: 1px solid rgba(46, 160, 67, 0.4);
+            padding: 8px 18px;
+            border-radius: 6px;
+            font-size: 0.85rem;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+        .programming-submit-btn:hover {
+            background: #2ea043;
+        }
+        .programming-submit-btn:disabled {
+            background: #333;
+            color: #888;
+            cursor: not-allowed;
+            border-color: #444;
+        }
+        .programming-result {
+            margin-top: 12px;
+            padding: 12px 14px;
+            border-radius: 8px;
+            background: var(--bg-tertiary);
+            border: 1px solid var(--border-color);
+            font-size: 0.85rem;
+            line-height: 1.7;
+        }
+        .programming-result .score-badge {
+            display: inline-block;
+            padding: 4px 12px;
+            border-radius: 4px;
+            font-weight: 600;
+            font-size: 0.9rem;
+            margin-bottom: 8px;
+        }
+        .programming-result .score-good {
+            background: rgba(74, 222, 128, 0.15);
+            color: var(--success);
+            border: 1px solid rgba(74, 222, 128, 0.3);
+        }
+        .programming-result .score-mid {
+            background: rgba(251, 191, 36, 0.15);
+            color: var(--warning);
+            border: 1px solid rgba(251, 191, 36, 0.3);
+        }
+        .programming-result .score-bad {
+            background: rgba(248, 113, 113, 0.15);
+            color: var(--error);
+            border: 1px solid rgba(248, 113, 113, 0.3);
+        }
+        .programming-result .grading-comment {
+            color: var(--text-secondary);
+            white-space: pre-wrap;
+        }
+        
+        /* 表格样式 */
+        .knowledge-section table {
+            width: 100%;
+            margin: 15px 0;
+            border-collapse: collapse;
+            font-size: 0.9rem;
+            border: 1px solid #3a3a3a;
+            border-radius: 6px;
+            overflow: hidden;
+        }
+        .knowledge-section th {
+            background: #252525;
+            padding: 10px 14px;
+            border: 1px solid #333;
+            text-align: left;
+            font-weight: 600;
+            color: #e0e0e0;
+            border-bottom: 2px solid #444;
+        }
+        .knowledge-section td {
+            padding: 10px 14px;
+            border: 1px solid #333;
+            color: #c0c0c0;
+            line-height: 1.5;
+        }
+        .knowledge-section tr:nth-child(even) {
+            background: rgba(255,255,255,0.03);
+        }
+        .knowledge-section tr:hover {
+            background: rgba(255,255,255,0.06);
+        }
+
+        /* Quiz Section */
+        .quiz-container {
+            background: var(--bg-tertiary);
+            border-radius: 8px;
+            padding: 20px;
+            margin-top: 20px;
+        }
+        .quiz-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+        }
+        .quiz-header h4 { font-size: 0.95rem; font-weight: 500; }
+        .quiz-type {
+            font-size: 0.75rem;
+            padding: 3px 10px;
+            background: var(--bg-secondary);
+            border-radius: 20px;
+            color: var(--text-secondary);
+        }
+        .question { font-size: 0.95rem; margin-bottom: 15px; line-height: 1.7; white-space: pre-wrap; }
+        
+        .options { display: flex; flex-direction: column; gap: 8px; margin-bottom: 15px; }
+        .option {
+            display: flex; align-items: center;
+            padding: 10px 12px;
+            background: var(--bg-secondary);
+            border: 1px solid var(--border-color);
+            border-radius: 4px;
+            cursor: pointer;
+            transition: all 0.2s;
+            font-size: 0.9rem;
+        }
+        .option:hover { border-color: var(--text-muted); }
+        .option.selected { background: var(--bg-card); border-color: var(--text-primary); }
+        .option.correct { border-color: var(--success); background: rgba(74,222,128,0.1); }
+        .option.wrong { border-color: var(--error); background: rgba(248,113,113,0.1); }
+        
+        .option-label {
+            width: 24px; height: 24px;
+            border: 1px solid var(--border-color);
+            border-radius: 50%;
+            display: flex; align-items: center; justify-content: center;
+            margin-right: 10px; font-size: 0.8rem; flex-shrink: 0;
+        }
+        .option.selected .option-label {
+            background: var(--text-primary); color: var(--bg-primary); border-color: var(--text-primary);
+        }
+        
+        .quiz-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+        
+        .btn {
+            padding: 8px 20px;
+            border: 1px solid var(--border-color);
+            background: transparent;
+            color: var(--text-primary);
+            cursor: pointer;
+            border-radius: 4px;
+            font-size: 0.85rem;
+            transition: all 0.2s;
+        }
+        .btn:hover { background: var(--bg-tertiary); border-color: var(--text-muted); }
+        .btn-primary { background: var(--text-primary); color: var(--bg-primary); border-color: var(--text-primary); }
+        .btn-primary:hover { background: var(--accent-hover); }
+        .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+        .btn-ai-help {
+            background: transparent;
+            border: 1px dashed var(--text-muted);
+            color: var(--text-secondary);
+            margin-left: auto;
+        }
+        .btn-ai-help:hover { border-color: var(--text-primary); color: var(--text-primary); }
+
+        /* Result Display */
+        .result-display {
+            margin-top: 15px; padding: 15px;
+            border-radius: 8px;
+            border: 1px solid var(--border-color);
+        }
+        .result-display.correct { border-color: var(--success); background: rgba(74,222,128,0.05); }
+        .result-display.wrong { border-color: var(--error); background: rgba(248,113,113,0.05); }
+        .result-title { font-weight: 500; margin-bottom: 8px; font-size: 0.9rem; }
+        .result-display.correct .result-title { color: var(--success); }
+        .result-display.wrong .result-title { color: var(--error); }
+        .explanation { color: var(--text-secondary); font-size: 0.85rem; line-height: 1.7; }
+
+        /* Navigation */
+        .nav-buttons {
+            display: flex; justify-content: space-between;
+            margin-top: 25px; padding-top: 15px;
+            border-top: 1px solid var(--border-color);
+        }
+
+        /* Start Screen */
+        .start-screen { text-align: center; padding: 40px 20px; }
+        .start-screen h2 { font-size: 1.5rem; font-weight: 300; margin-bottom: 15px; }
+        .start-screen p { color: var(--text-secondary); max-width: 500px; margin: 0 auto 25px; line-height: 1.8; font-size: 0.9rem; }
+        
+        .feature-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 15px; max-width: 700px; margin: 30px auto;
+        }
+        @media (max-width: 768px) { .feature-grid { grid-template-columns: 1fr; } }
+        
+        .feature-card {
+            background: var(--bg-tertiary);
+            border: 1px solid var(--border-color);
+            border-radius: 8px; padding: 20px;
+        }
+        .feature-card h4 { font-size: 0.9rem; font-weight: 500; margin-bottom: 8px; }
+        .feature-card p { font-size: 0.8rem; color: var(--text-secondary); }
+        
+        .start-btn {
+            padding: 12px 40px; font-size: 0.9rem;
+            background: var(--text-primary); color: var(--bg-primary);
+            border: none; border-radius: 4px; cursor: pointer;
+        }
+        .start-btn:hover { opacity: 0.9; }
+
+        /* ===== 真题栏目样式 ===== */
+        .exam-fullpage {
+            padding: 20px;
+        }
+        .exam-fullpage-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+            padding-bottom: 15px;
+            border-bottom: 1px solid var(--border-color);
+        }
+        .exam-fullpage-header h2 {
+            font-size: 1.2rem;
+            font-weight: 400;
+        }
+        .exam-stats {
+            display: flex;
+            gap: 20px;
+            font-size: 0.85rem;
+            color: var(--text-secondary);
+        }
+        .exam-stat-item {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .exam-stat-value {
+            color: var(--text-primary);
+            font-weight: 500;
+        }
+        
+        /* 模拟考试计时器 */
+        .exam-timer {
+            position: fixed;
+            top: 15px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: var(--bg-secondary);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            padding: 8px 20px;
+            font-size: 1.1rem;
+            font-weight: 500;
+            z-index: 1000;
+            display: none;
+            align-items: center;
+            gap: 10px;
+        }
+        .exam-timer.show { display: flex; }
+        .exam-timer.warning { color: var(--warning); border-color: var(--warning); }
+        .exam-timer.danger { color: var(--error); border-color: var(--error); animation: pulse 1s infinite; }
+        
+        /* 真题试卷卡片 */
+        .exam-paper-card {
+            background: var(--bg-tertiary);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            padding: 20px;
+            margin-bottom: 15px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .exam-paper-card:hover {
+            border-color: var(--accent);
+            background: rgba(96, 165, 250, 0.05);
+        }
+        .exam-paper-title {
+            font-size: 1rem;
+            font-weight: 500;
+            margin-bottom: 8px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .exam-paper-badge {
+            font-size: 0.7rem;
+            padding: 2px 8px;
+            background: rgba(96, 165, 250, 0.15);
+            color: var(--accent);
+            border-radius: 4px;
+        }
+        .exam-paper-info {
+            display: flex;
+            gap: 20px;
+            font-size: 0.85rem;
+            color: var(--text-secondary);
+        }
+        .exam-paper-actions {
+            display: flex;
+            gap: 10px;
+            margin-top: 12px;
+        }
+        
+        /* 模拟考试界面 */
+        .mock-exam-container {
+            display: none;
+        }
+        .mock-exam-container.active {
+            display: block;
+        }
+        .mock-exam-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 15px 20px;
+            background: var(--bg-tertiary);
+            border-bottom: 1px solid var(--border-color);
+            position: sticky;
+            top: 0;
+            z-index: 100;
+        }
+        .mock-exam-progress {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-size: 0.85rem;
+        }
+        .mock-exam-question-list {
+            padding: 20px;
+        }
+        .mock-question-item {
+            background: var(--bg-tertiary);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            padding: 20px;
+            margin-bottom: 15px;
+        }
+        .mock-question-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 12px;
+        }
+        .mock-question-num {
+            font-size: 0.85rem;
+            color: var(--text-muted);
+        }
+        .mock-question-type {
+            font-size: 0.75rem;
+            padding: 2px 10px;
+            background: var(--bg-secondary);
+            border-radius: 4px;
+            color: var(--text-secondary);
+        }
+        .mock-question-text {
+            font-size: 0.95rem;
+            line-height: 1.7;
+            margin-bottom: 15px;
+            white-space: pre-wrap;
+        }
+        .mock-options {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+        .mock-option {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 10px 14px;
+            background: var(--bg-secondary);
+            border: 1px solid var(--border-color);
+            border-radius: 6px;
+            cursor: pointer;
+            transition: all 0.15s;
+            font-size: 0.9rem;
+        }
+        .mock-option:hover { border-color: var(--text-muted); }
+        .mock-option.selected { border-color: var(--accent); background: rgba(96,165,250,0.08); }
+        .mock-option.correct { border-color: var(--success); background: rgba(74,222,128,0.1); }
+        .mock-option.wrong { border-color: var(--error); background: rgba(248,113,113,0.1); }
+        .mock-opt-label {
+            width: 26px; height: 26px;
+            border: 1px solid var(--border-color);
+            border-radius: 50%;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 0.8rem; flex-shrink: 0;
+        }
+        .mock-option.selected .mock-opt-label {
+            background: var(--accent); color: var(--bg-primary); border-color: var(--accent);
+        }
+        
+        /* 考试结果 */
+        .exam-result-panel {
+            display: none;
+            text-align: center;
+            padding: 40px 20px;
+        }
+        .exam-result-panel.active { display: block; }
+        .exam-result-score {
+            font-size: 4rem;
+            font-weight: 300;
+            margin: 20px 0;
+        }
+        .exam-result-score.pass { color: var(--success); }
+        .exam-result-score.fail { color: var(--error); }
+        .exam-result-detail {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 15px;
+            max-width: 500px;
+            margin: 20px auto;
+        }
+        .exam-result-item {
+            background: var(--bg-tertiary);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            padding: 15px;
+        }
+        .exam-result-item .value {
+            font-size: 1.5rem;
+            font-weight: 500;
+            margin-bottom: 4px;
+        }
+        .exam-result-item .label {
+            font-size: 0.8rem;
+            color: var(--text-secondary);
+        }
+
+        /* Exam Questions Section */
+        .exam-section {
+            margin-top: 30px; padding-top: 20px;
+            border-top: 2px solid var(--border-color);
+        }
+        .exam-section h3 {
+            font-size: 1rem; font-weight: 500;
+            margin-bottom: 15px;
+            display: flex; align-items: center; gap: 10px;
+        }
+        .exam-year-tabs { display: flex; gap: 8px; margin-bottom: 15px; flex-wrap: wrap; }
+        .exam-year-tab {
+            padding: 6px 14px;
+            background: var(--bg-tertiary);
+            border: 1px solid var(--border-color);
+            color: var(--text-secondary);
+            cursor: pointer; border-radius: 4px; font-size: 0.8rem;
+            transition: all 0.2s;
+        }
+        .exam-year-tab:hover { border-color: var(--text-muted); color: var(--text-primary); }
+        .exam-year-tab.active { background: var(--text-primary); color: var(--bg-primary); border-color: var(--text-primary); }
+        
+        .exam-question {
+            background: var(--bg-tertiary);
+            border: 1px solid var(--border-color);
+            border-radius: 8px; padding: 15px; margin-bottom: 12px;
+        }
+        .exam-question-header {
+            display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;
+        }
+        .exam-question-num { font-size: 0.8rem; color: var(--text-muted); }
+        .exam-question-type {
+            font-size: 0.75rem; padding: 2px 8px;
+            background: var(--bg-secondary); border-radius: 4px; color: var(--text-secondary);
+        }
+        .exam-question-text { font-size: 0.9rem; line-height: 1.7; margin-bottom: 12px; }
+        
+        .exam-answer-toggle {
+            padding: 6px 12px;
+            background: var(--bg-secondary);
+            border: 1px solid var(--border-color);
+            color: var(--text-secondary);
+            cursor: pointer; border-radius: 4px; font-size: 0.8rem;
+        }
+        .exam-answer-toggle:hover { border-color: var(--text-muted); color: var(--text-primary); }
+        
+        .exam-answer { margin-top: 12px; padding: 12px; background: var(--bg-secondary); border-radius: 4px; display: none; }
+        .exam-answer.show { display: block; }
+        .exam-answer-label { font-size: 0.8rem; color: var(--success); margin-bottom: 6px; }
+        .exam-answer-content { font-size: 0.85rem; line-height: 1.7; }
+
+        /* Exam Interactive Options */
+        .exam-options-list { display: flex; flex-direction: column; gap: 6px; margin: 10px 0; }
+        .exam-option-item {
+            display: flex; align-items: center; gap: 10px;
+            padding: 8px 12px;
+            background: var(--bg-secondary);
+            border: 1px solid var(--border-color);
+            border-radius: 4px; cursor: pointer;
+            font-size: 0.85rem; color: var(--text-secondary);
+            transition: all 0.15s; user-select: none;
+        }
+        .exam-option-item:hover { border-color: var(--text-muted); color: var(--text-primary); background: var(--bg-tertiary); }
+        .exam-option-item.selected { border-color: var(--text-primary); background: rgba(255,255,255,0.05); color: var(--text-primary); }
+        .exam-option-item.correct { border-color: var(--success)!important; background: rgba(74,222,128,0.1)!important; color: var(--success)!important; }
+        .exam-option-item.wrong { border-color: var(--error)!important; background: rgba(248,113,113,0.1)!important; color: var(--error)!important; }
+        .exam-opt-label { font-weight: 600; min-width: 20px; color: var(--text-muted); }
+        .exam-option-item.selected .exam-opt-label,
+        .exam-option-item:hover .exam-opt-label { color: inherit; }
+
+        /* ===== AI Panel ===== */
+        .ai-panel {
+            background: var(--bg-secondary);
+            border-radius: 8px;
+            border: 1px solid var(--border-color);
+            display: flex;
+            flex-direction: column;
+            height: calc(100vh - 110px);
+            position: sticky;
+            top: 80px;
+            overflow: hidden;
+        }
+        
+        .ai-header {
+            padding: 10px 15px;
+            border-bottom: 1px solid var(--border-color);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-shrink: 0;
+        }
+        
+        .ai-header-left {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        
+        .ai-status {
+            width: 8px; height: 8px;
+            border-radius: 50%; background: var(--success);
+        }
+        .ai-status.offline { background: var(--error); }
+        .ai-status.connecting { background: var(--warning); animation: pulse 1s infinite; }
+        
+        @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.5} }
+        
+        .ai-title-row {
+            display: flex; align-items: center; gap: 10px;
+        }
+        
+        .ai-title-row h3 { font-size: 0.9rem; font-weight: 500; }
+        
+        .ai-mode-switch {
+            display: flex;
+            background: var(--bg-tertiary);
+            border-radius: 4px;
+            padding: 2px;
+            gap: 2px;
+        }
+        
+        .ai-mode-btn {
+            padding: 4px 10px;
+            background: transparent;
+            border: none;
+            color: var(--text-muted);
+            cursor: pointer;
+            border-radius: 3px;
+            font-size: 0.72rem;
+            transition: all 0.15s;
+        }
+        .ai-mode-btn.active {
+            background: var(--bg-card);
+            color: var(--text-primary);
+        }
+        .ai-mode-btn:hover:not(.active) { color: var(--text-secondary); }
+        
+        .ai-toolbar {
+            display: flex; gap: 6px;
+        }
+        
+        .ai-tool-btn {
+            width: 28px; height: 28px;
+            background: transparent;
+            border: 1px solid var(--border-color);
+            color: var(--text-muted);
+            border-radius: 4px;
+            cursor: pointer;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 0.85rem;
+            transition: all 0.15s;
+            line-height: 1;
+            padding: 0;
+        }
+        .ai-tool-btn:hover { border-color: var(--text-muted); color: var(--text-primary); }
+        
+        .chat-timestamp {
+            text-align: center;
+            padding: 8px 0 4px;
+            font-size: 0.72rem;
+            color: var(--text-muted);
+        }
+        
+        .ai-context {
+            font-size: 0.73rem;
+            color: var(--text-muted);
+            padding: 6px 15px;
+            background: var(--bg-tertiary);
+            border-bottom: 1px solid var(--border-color);
+            flex-shrink: 0;
+        }
+        
+        .ai-messages {
+            flex: 1;
+            overflow-y: auto;
+            padding: 12px;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            scrollbar-width: thin;
+            scrollbar-color: var(--text-muted) var(--bg-secondary);
+        }
+        .ai-messages::-webkit-scrollbar {
+            width: 5px;
+        }
+        .ai-messages::-webkit-scrollbar-track {
+            background: var(--bg-secondary);
+        }
+        .ai-messages::-webkit-scrollbar-thumb {
+            background: var(--text-muted);
+            border-radius: 3px;
+        }
+        .ai-messages::-webkit-scrollbar-thumb:hover {
+            background: var(--text-secondary);
+        }
+        .ai-messages::-webkit-scrollbar-button {
+            display: none;
+        }
+        
+        .message {
+            max-width: 92%;
+            padding: 9px 12px;
+            border-radius: 10px;
+            font-size: 0.85rem;
+            line-height: 1.6;
+            word-wrap: break-word;
+        }
+        
+        .message.user {
+            align-self: flex-end;
+            background: var(--bg-tertiary);
+            color: var(--text-primary);
+            border: 1px solid var(--border-color);
+            border-bottom-right-radius: 3px;
+        }
+        
+        .message.ai {
+            align-self: flex-start;
+            background: var(--bg-tertiary);
+            border: 1px solid var(--border-color);
+            border-bottom-left-radius: 3px;
+        }
+        
+        .message.system {
+            align-self: center;
+            background: transparent;
+            color: var(--text-muted);
+            font-size: 0.73rem;
+            padding: 4px 10px;
+        }
+        
+        .message.error {
+            align-self: center;
+            background: rgba(248,113,113,0.1);
+            color: var(--error);
+            font-size: 0.8rem;
+        }
+        
+        /* AI消息中的Markdown渲染 */
+        .message.ai .md-content h1,
+        .message.ai .md-content h2,
+        .message.ai .md-content h3,
+        .message.ai .md-content h4 {
+            margin: 10px 0 6px;
+            font-weight: 500;
+        }
+        .message.ai .md-content h1 { font-size: 1.1rem; }
+        .message.ai .md-content h2 { font-size: 1rem; }
+        .message.ai .md-content h3 { font-size: 0.95rem; }
+        .message.ai .md-content p {
+            margin: 6px 0;
+            line-height: 1.6;
+        }
+        .message.ai .md-content ul, .message.ai .md-content ol {
+            margin: 6px 0;
+            padding-left: 20px;
+        }
+        .message.ai .md-content li {
+            margin: 3px 0;
+        }
+        .message.ai .md-content code {
+            background: rgba(255,255,255,0.1);
+            padding: 2px 5px;
+            border-radius: 3px;
+            font-family: 'Consolas', monospace;
+            font-size: 0.8rem;
+        }
+        .message.ai .md-content pre {
+            background: #0d1117;
+            border: 1px solid #30363d;
+            border-radius: 6px;
+            padding: 10px;
+            overflow-x: auto;
+            margin: 8px 0;
+        }
+        .message.ai .md-content pre code {
+            background: transparent;
+            padding: 0;
+            font-size: 0.8rem;
+            line-height: 1.5;
+        }
+        .message.ai .md-content blockquote {
+            border-left: 3px solid var(--accent);
+            margin: 8px 0;
+            padding-left: 10px;
+            color: var(--text-secondary);
+        }
+        .message.ai .md-content table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 10px 0;
+            font-size: 0.82rem;
+            border: 1px solid #3a3a3a;
+            border-radius: 6px;
+            overflow: hidden;
+        }
+        .message.ai .md-content thead {
+            display: table-header-group;
+        }
+        .message.ai .md-content th,
+        .message.ai .md-content td {
+            border: 1px solid #333;
+            padding: 7px 12px;
+            text-align: left;
+            line-height: 1.5;
+        }
+        .message.ai .md-content th {
+            background: #252525;
+            color: #e0e0e0;
+            font-weight: 600;
+            font-size: 0.84rem;
+            border-bottom: 2px solid #444;
+        }
+        .message.ai .md-content tr:nth-child(even) {
+            background: rgba(255,255,255,0.03);
+        }
+        .message.ai .md-content tr:hover {
+            background: rgba(255,255,255,0.06);
+        }
+        .message.ai .md-content td {
+            color: #c0c0c0;
+        }
+        .message.ai .md-content strong {
+            font-weight: 600;
+        }
+        .message.ai .md-content em {
+            font-style: italic;
+        }
+        
+        /* Input Area */
+        .ai-input-area {
+            padding: 10px 12px;
+            border-top: 1px solid var(--border-color);
+            background: var(--bg-secondary);
+            flex-shrink: 0;
+        }
+        
+        .ai-input {
+            width: 100%;
+            padding: 9px 12px;
+            background: var(--bg-tertiary);
+            border: 1px solid var(--border-color);
+            border-radius: 6px;
+            color: var(--text-primary);
+            font-size: 0.85rem;
+            resize: none;
+            font-family: inherit;
+            margin-bottom: 8px;
+        }
+        .ai-input:focus { outline: none; border-color: var(--text-muted); }
+        .ai-input::placeholder { color: var(--text-muted); }
+        
+        .ai-actions { display: flex; gap: 8px; }
+        
+        .ai-send-btn {
+            flex: 1; padding: 8px;
+            background: var(--text-primary); color: var(--bg-primary);
+            border: none; border-radius: 4px; cursor: pointer;
+            font-size: 0.85rem; transition: opacity 0.2s;
+        }
+        .ai-send-btn:hover { opacity: 0.9; }
+        .ai-send-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+        
+        .ai-quick-btn {
+            padding: 8px 12px;
+            background: var(--bg-tertiary);
+            border: 1px solid var(--border-color);
+            color: var(--text-secondary);
+            border-radius: 4px; cursor: pointer;
+            font-size: 0.8rem; white-space: nowrap;
+        }
+        .ai-quick-btn:hover { border-color: var(--text-muted); color: var(--text-primary); }
+
+        /* ===== AI 对话模式（全屏） ===== */
+        body.ai-standalone header,
+        body.ai-standalone .sidebar,
+        body.ai-standalone .content-area,
+        body.ai-standalone .float-nav-btn,
+        body.ai-standalone .sidebar-expand-btn,
+        body.ai-standalone .api-key-trigger {
+            display: none !important;
+        }
+
+        body.ai-standalone .container {
+            max-width: none;
+            padding: 0;
+            margin: 0;
+        }
+
+        body.ai-standalone .main-layout {
+            display: block;
+            grid-template-columns: none;
+            gap: 0;
+        }
+
+        body.ai-standalone .ai-panel {
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            width: 100vw; height: 100vh;
+            max-width: none; max-height: none;
+            border-radius: 0; border: none;
+            z-index: 100;
+        }
+
+        body.ai-standalone .ai-messages {
+            max-width: 900px;
+            margin: 0 auto;
+            width: 100%;
+        }
+
+        body.ai-standalone .ai-input-area {
+            max-width: 900px;
+            margin: 0 auto;
+            width: calc(100% - 24px);
+        }
+
+        body.ai-standalone .ai-context {
+            max-width: 900px;
+            margin: 0 auto;
+            width: calc(100% - 30px);
+        }
+
+        /* ===== 对话历史侧边栏 ===== */
+        .chat-history-overlay {
+            display: none;
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(0,0,0,0.5);
+            z-index: 10000;
+        }
+        .chat-history-overlay.show { display: block; }
+        
+        .chat-history-panel {
+            position: fixed;
+            top: 0; right: -360px;
+            bottom: 0; width: 340px;
+            background: var(--bg-secondary);
+            border-left: 1px solid var(--border-color);
+            z-index: 10001;
+            transition: right 0.25s ease;
+            display: flex;
+            flex-direction: column;
+        }
+        .chat-history-panel.show { right: 0; }
+        
+        .chat-history-header {
+            padding: 16px 18px;
+            border-bottom: 1px solid var(--border-color);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-shrink: 0;
+        }
+        .chat-history-header h4 { font-size: 0.95rem; font-weight: 500; letter-spacing: 0.02em; }
+        
+        .chat-history-clear-all {
+            padding: 5px 12px;
+            background: transparent;
+            border: 1px solid var(--border-color);
+            color: var(--text-muted);
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 0.75rem;
+            transition: all 0.15s;
+            margin-right: 8px;
+        }
+        .chat-history-clear-all:hover {
+            background: rgba(248,113,113,0.1);
+            border-color: var(--error);
+            color: var(--error);
+        }
+        
+        .chat-history-close {
+            width: 28px; height: 28px;
+            background: transparent;
+            border: 1px solid var(--border-color);
+            color: var(--text-muted);
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 0.85rem;
+            display: flex; align-items: center; justify-content: center;
+            line-height: 1;
+            padding: 0;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+        }
+        .chat-history-close:hover { color: var(--text-primary); border-color: var(--text-muted); }
+        
+        .chat-history-list {
+            flex: 1;
+            overflow-y: auto;
+            padding: 10px;
+            scrollbar-width: thin;
+            scrollbar-color: var(--text-muted) var(--bg-secondary);
+        }
+        .chat-history-list::-webkit-scrollbar {
+            width: 5px;
+        }
+        .chat-history-list::-webkit-scrollbar-track {
+            background: var(--bg-secondary);
+        }
+        .chat-history-list::-webkit-scrollbar-thumb {
+            background: var(--text-muted);
+            border-radius: 3px;
+        }
+        .chat-history-list::-webkit-scrollbar-thumb:hover {
+            background: var(--text-secondary);
+        }
+        .chat-history-list::-webkit-scrollbar-button {
+            display: none;
+        }
+        
+        .chat-history-item {
+            padding: 12px 14px;
+            background: var(--bg-tertiary);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            margin-bottom: 8px;
+            cursor: pointer;
+            transition: all 0.15s;
+            position: relative;
+            overflow: hidden;
+        }
+        .chat-history-item .chat-history-delete {
+            position: absolute;
+            top: 8px;
+            right: 8px;
+            height: 20px;
+            min-width: 20px;
+            max-width: 20px;
+            background: transparent;
+            border: 1px solid var(--border-color);
+            border-radius: 4px;
+            color: var(--text-muted);
+            cursor: pointer;
+            font-size: 0.7rem;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            line-height: 1;
+            padding: 0 4px;
+            z-index: 2;
+            white-space: nowrap;
+            overflow: hidden;
+            transition: all 0.15s ease;
+        }
+        .chat-history-item:hover .chat-history-delete {
+            display: flex;
+        }
+        .chat-history-item .chat-history-delete:hover {
+            background: rgba(248,113,113,0.15);
+            border-color: var(--error);
+            color: var(--error);
+        }
+        .chat-history-item .chat-history-delete.confirming {
+            max-width: 90px;
+            background: rgba(248,113,113,0.2);
+            border-color: var(--error);
+            color: var(--error);
+            font-size: 0.65rem;
+            padding: 0 6px;
+        }
+        .chat-history-item .chat-history-rename {
+            position: absolute;
+            top: 8px;
+            right: 34px;
+            width: 20px;
+            height: 20px;
+            background: transparent;
+            border: 1px solid var(--border-color);
+            border-radius: 4px;
+            color: var(--text-muted);
+            cursor: pointer;
+            font-size: 0.7rem;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            line-height: 1;
+            padding: 0;
+            z-index: 2;
+        }
+        .chat-history-item:hover .chat-history-rename {
+            display: flex;
+        }
+        .chat-history-item .chat-history-rename:hover {
+            background: rgba(96,165,250,0.15);
+            border-color: var(--accent);
+            color: var(--accent);
+        }
+        .chat-history-item:has(.chat-history-delete.confirming) .chat-history-rename {
+            right: 56px;
+        }
+        .chat-history-item-title[contenteditable="true"] {
+            outline: 1px solid var(--accent);
+            background: var(--bg-primary);
+            padding: 2px 6px;
+            border-radius: 3px;
+            cursor: text;
+        }
+        .chat-history-item::before {
+            content: '';
+            position: absolute;
+            left: 0; top: 50%; transform: translateY(-50%);
+            width: 3px; height: 0;
+            background: var(--text-primary);
+            border-radius: 0 2px 2px 0;
+            transition: height 0.2s;
+        }
+        .chat-history-item:hover::before,
+        .chat-history-item.active::before {
+            height: 60%;
+        }
+        .chat-history-item:hover {
+            border-color: var(--text-muted);
+            background: rgba(255,255,255,0.05);
+        }
+        .chat-history-item.active {
+            border-color: var(--text-primary);
+            background: rgba(255,255,255,0.08);
+        }
+        
+        .chat-history-item-title {
+            font-size: 0.85rem;
+            font-weight: 500;
+            margin-bottom: 4px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            color: var(--text-primary);
+        }
+        .chat-history-item-preview {
+            font-size: 0.75rem;
+            color: var(--text-secondary);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            margin-bottom: 2px;
+        }
+        .chat-history-item.active .chat-history-item-preview {
+            color: var(--text-secondary);
+        }
+        .chat-history-item-time {
+            font-size: 0.7rem;
+            color: var(--text-muted);
+            margin-top: 4px;
+            font-variant-numeric: tabular-nums;
+            letter-spacing: 0.02em;
+        }
+
+        /* 悬浮导航按钮 */
+        .float-nav-btn {
+            position: fixed;
+            right: 430px;
+            width: 32px;
+            height: 32px;
+            background: rgba(20, 20, 20, 0.7);
+            backdrop-filter: blur(6px);
+            border: 1px solid rgba(42, 42, 42, 0.5);
+            border-radius: 50%;
+            color: var(--text-secondary);
+            opacity: 0.5;
+            cursor: pointer;
+            font-size: 0.85rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 100;
+            transition: all 0.2s;
+        }
+        .float-nav-btn:hover {
+            background: rgba(26, 26, 26, 0.9);
+            color: var(--text-primary);
+            border-color: var(--text-muted);
+            opacity: 1;
+            transform: scale(1.15);
+        }
+        .float-nav-top {
+            bottom: 110px;
+        }
+        .float-nav-bottom {
+            bottom: 55px;
+        }
+        @media (max-width: 1200px) {
+            .float-nav-btn { right: 20px; }
+        }
+        
+        /* API Key 配置入口 */
+        .api-key-trigger {
+            position: fixed;
+            top: 8px;
+            right: 12px;
+            width: 20px; height: 20px;
+            background: transparent;
+            border: 1px solid var(--border-color);
+            border-radius: 50%;
+            color: var(--text-muted);
+            cursor: pointer;
+            font-size: 0.7rem;
+            display: flex; align-items: center; justify-content: center;
+            z-index: 200; transition: all 0.2s;
+            opacity: 0.4;
+        }
+        .api-key-trigger:hover { opacity: 1; color: var(--text-primary); border-color: var(--text-muted); }
+
+        .api-key-popover {
+            display: none;
+            position: fixed;
+            top: 36px; right: 12px;
+            background: var(--bg-secondary);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            padding: 14px 16px;
+            z-index: 201;
+            min-width: 280px;
+            box-shadow: 0 8px 24px rgba(0,0,0,0.4);
+        }
+        .api-key-popover.show { display: block; }
+        .api-key-popover h5 {
+            font-size: 0.78rem; font-weight: 500; margin-bottom: 10px; color: var(--text-secondary);
+        }
+        .api-key-popover input {
+            width: 100%; padding: 7px 10px;
+            background: var(--bg-tertiary);
+            border: 1px solid var(--border-color);
+            border-radius: 4px; color: var(--text-primary);
+            font-size: 0.82rem; font-family: inherit; margin-bottom: 8px;
+        }
+        .api-key-popover input:focus { outline: none; border-color: var(--text-muted); }
+        .api-key-popover-row {
+            display: flex; gap: 6px; justify-content: flex-end;
+        }
+        .api-key-popover button {
+            padding: 5px 14px; font-size: 0.78rem;
+            border: 1px solid var(--border-color); border-radius: 4px;
+            cursor: pointer; background: transparent; color: var(--text-secondary);
+        }
+        .api-key-popover button.primary { background: var(--text-primary); color: var(--bg-primary); border-color: var(--text-primary); }
+        .api-key-popover button:hover { background: var(--bg-tertiary); color: var(--text-primary); }
+
+        /* AI 加载动画 */
+        .ai-loading-spinner {
+            display: flex;
+            align-items: center;
+            justify-content: flex-start;
+            padding: 10px 12px;
+            max-width: 92%;
+            align-self: flex-start;
+        }
+        .ai-loading-spinner .spinner {
+            width: 20px;
+            height: 20px;
+            border: 2px solid var(--border-color);
+            border-top-color: var(--text-secondary);
+            border-radius: 50%;
+            animation: spinnerRotate 0.8s linear infinite;
+        }
+        @keyframes spinnerRotate {
+            to { transform: rotate(360deg); }
+        }
+
+        /* AI 打字机效果容器 */
+        .ai-typing-indicator {
+            display: flex; align-items: center; gap: 4px;
+            padding: 10px 14px; margin-top: 4px;
+        }
+        .ai-typing-dot {
+            width: 6px; height: 6px;
+            background: var(--text-muted);
+            border-radius: 50%;
+            animation: typingBounce 1.4s infinite ease-in-out both;
+        }
+        .ai-typing-dot:nth-child(1) { animation-delay: -0.32s; }
+        .ai-typing-dot:nth-child(2) { animation-delay: -0.16s; }
+        @keyframes typingBounce {
+            0%, 80%, 100% { transform: scale(0); }
+            40% { transform: scale(1); }
+        }
+    </style>
+</head>
+<body>
+    <!-- 模拟考试计时器 -->
+    <div class="exam-timer" id="examTimer">
+        <span>[计时]</span>
+        <span id="examTimerText">90:00</span>
+    </div>
+
+    <div class="container">
+        <header>
+            <h1>神里孤舟的学习网站</h1>
+            <p>Python四级考试学习系统 - 知识点学习 + 真题练习 + AI实时指导</p>
+        </header>
+        
+        <div class="main-layout">
+            <!-- 展开目录按钮（目录折叠后显示） -->
+            <button class="sidebar-expand-btn" onclick="toggleSidebar()" title="展开目录"> → </button>
+            
+            <!-- Left Sidebar: Module Navigation -->
+            <aside class="sidebar" id="sidebar">
+                <h3>学习模块 <button class="sidebar-toggle" onclick="toggleSidebar()" title="收起/展开"> ← </button></h3>
+                <ul class="module-list" id="moduleList"></ul>
+            </aside>
+            
+            <!-- Center: Content -->
+            <main class="content-area">
+                <div id="contentContainer">
+                    <!-- Start Screen -->
+                    <div class="start-screen" id="startScreen">
+                        <h2>开始学习</h2>
+                        <p>本系统基于2020-2025年Python四级考试真题，整理了核心知识点，结合真题练习，并提供AI实时指导，帮助你高效备考。</p>
+                        
+                        <div class="feature-grid">
+                            <div class="feature-card"><h4>知识点学习</h4><p>系统整理Python四级考试核心知识点，包括算法、递归、分治等</p></div>
+                            <div class="feature-card"><h4>真题练习</h4><p>2020-2025年历年真题，边学边练，巩固知识点</p></div>
+                            <div class="feature-card"><h4>AI实时指导</h4><p>遇到问题随时提问，AI助手结合当前内容为你解答</p></div>
+                        </div>
+                        
+                        <button class="start-btn" onclick="startLearning()">开始学习</button>
+                    </div>
+                    
+                    <!-- Learning Content -->
+                    <div id="learningContent" style="display: none;">
+                        <div class="content-header">
+                            <h2 id="moduleTitle">模块标题</h2>
+                            <div class="progress-bar">
+                                <span id="progressText">0/0</span>
+                                <div class="progress-track"><div class="progress-fill" id="progressFill" style="width:0"></div></div>
+                            </div>
+                        </div>
+                        
+                        <div class="content-body" id="contentBody">
+                            <div id="knowledgeContent"></div>
+                            
+                            <div class="nav-buttons">
+                                <button class="btn" id="prevBtn" onclick="previousModule()">上一章</button>
+                                <button class="btn btn-primary" id="nextModuleBtn" onclick="nextModule()">下一章</button>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- 真题栏目页面 -->
+                    <div id="examPage" style="display: none;">
+                        <div class="exam-fullpage" id="examFullpage"></div>
+                    </div>
+                    
+                    <!-- 模拟考试容器 -->
+                    <div class="mock-exam-container" id="mockExamContainer">
+                        <div class="mock-exam-header">
+                            <div class="mock-exam-progress">
+                                <span id="mockExamProgress">第 1/38 题</span>
+                            </div>
+                            <button class="btn" onclick="submitMockExam()">交卷</button>
+                        </div>
+                        <div class="mock-exam-question-list" id="mockExamQuestions"></div>
+                    </div>
+                    
+                    <!-- 考试结果面板 -->
+                    <div class="exam-result-panel" id="examResultPanel">
+                        <h2>考试结果</h2>
+                        <div class="exam-result-score" id="examResultScore">0</div>
+                        <div class="exam-result-detail">
+                            <div class="exam-result-item">
+                                <div class="value" id="resultTotal">0</div>
+                                <div class="label">总题数</div>
+                            </div>
+                            <div class="exam-result-item">
+                                <div class="value" id="resultCorrect">0</div>
+                                <div class="label">正确</div>
+                            </div>
+                            <div class="exam-result-item">
+                                <div class="value" id="resultWrong">0</div>
+                                <div class="label">错误</div>
+                            </div>
+                        </div>
+                        <div style="margin-top: 20px;">
+                            <button class="btn btn-primary" onclick="backToExamList()">返回真题列表</button>
+                            <button class="btn" onclick="reviewMockExam()">查看解析</button>
+                        </div>
+                    </div>
+                </div>
+            </main>
+            
+            <!-- Right: AI Assistant Panel -->
+            <aside class="ai-panel" id="aiPanel">
+                <div class="ai-header">
+                    <div class="ai-title-row">
+                        <div class="ai-status" id="aiStatus"></div>
+                        <h3>AI助手</h3>
+                        <div class="ai-mode-switch">
+                            <button class="ai-mode-btn active" data-mode="companion" onclick="switchAIMode('companion')">陪伴</button>
+                            <button class="ai-mode-btn" data-mode="standalone" onclick="switchAIMode('standalone')">对话</button>
+                        </div>
+                    </div>
+                    <div class="ai-toolbar">
+                        <button class="ai-tool-btn" onclick="newChat()" title="新建对话">+</button>
+                        <button class="ai-tool-btn" onclick="toggleChatHistory()" title="对话记录">...</button>
+                    </div>
+                </div>
+                <div class="ai-context" id="aiContext">准备就绪</div>
+                <div class="ai-messages" id="aiMessages">
+                    <div class="message system">AI助手已就绪，随时为你解答问题</div>
+                </div>
+                <div class="ai-input-area">
+                    <textarea class="ai-input" id="aiInput" rows="2" placeholder="输入你的问题..."></textarea>
+                    <div class="ai-actions">
+                        <button class="ai-quick-btn" id="askContentBtn" onclick="askCurrentContent()">问当前内容</button>
+                        <button class="ai-send-btn" id="aiSendBtn" onclick="handleSendClick()">发送</button>
+                    </div>
+                </div>
+            </aside>
+        </div>
+    </div>
+    
+    <!-- 悬浮导航按钮 -->
+    <button class="float-nav-btn float-nav-top" onclick="scrollToTop()" title="回到顶部">↑</button>
+    <button class="float-nav-btn float-nav-bottom" onclick="scrollToBottom()" title="去到底部">↓</button>
+    
+    <!-- API Key配置 -->
+    <button class="api-key-trigger" id="apiKeyTrigger" onclick="toggleApiKeyPopover()" title="配置API Key">⚙️</button>
+    <div class="api-key-popover" id="apiKeyPopover">
+        <h5>配置 API Key</h5>
+        <input type="password" id="apiKeyInput" placeholder="输入阿里云DashScope API Key">
+        <div class="api-key-popover-row">
+            <button onclick="toggleApiKeyPopover()">取消</button>
+            <button class="primary" onclick="saveApiKey()">保存</button>
+        </div>
+    </div>
+    
+    <!-- Chat History Panel -->
+    <div class="chat-history-overlay" id="chatHistoryOverlay" onclick="toggleChatHistory()"></div>
+    <div class="chat-history-panel" id="chatHistoryPanel">
+        <div class="chat-history-header">
+            <h4>对话记录</h4>
+            <div style="display:flex;align-items:center;">
+                <button class="chat-history-clear-all" onclick="clearAllChatSessions()" title="一键删除所有对话">清空全部</button>
+                <button class="chat-history-close" onclick="toggleChatHistory()"> X </button>
+            </div>
+        </div>
+        <div class="chat-history-list" id="chatHistoryList"></div>
+    </div>
+    
+    <script src="data.js"></script>
+    <script src="app.js"></script>
+</body>
+</html>

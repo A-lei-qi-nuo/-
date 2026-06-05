@@ -1,0 +1,1208 @@
+// Python鍥涚骇鑰冭瘯瀛︿範绯荤粺 - 涓诲簲鐢ㄩ€昏緫
+
+// ===== 鐘舵€佺鐞?=====
+let currentModuleIndex = 0;
+let currentQuizIndex = 0;
+let quizAnswers = {};
+let quizSubmitted = false;
+let currentExamPaper = null;
+let currentExamQuestionIndex = 0;
+let mockExamAnswers = {};
+let mockExamSubmitted = false;
+let examTimerInterval = null;
+let examTimeRemaining = 90 * 60; // 90鍒嗛挓
+let isSidebarCollapsed = false;
+
+// AI鐘舵€?let aiMode = 'companion';
+let currentContext = '';
+let isWaitingForAI = false;
+let currentTypingMessage = null;
+let typingInterval = null;
+
+// 浼氳瘽绠＄悊
+let chatSessions = JSON.parse(localStorage.getItem('chatSessions') || '[]');
+let currentSessionId = localStorage.getItem('currentSessionId') || null;
+let currentMessages = [];
+
+// API閰嶇疆
+let apiKey = localStorage.getItem('dashscope_api_key') || '';
+
+// ===== 鍒濆鍖?=====
+document.addEventListener('DOMContentLoaded', () => {
+    initModuleList();
+    initChat();
+    loadSession(currentSessionId);
+    renderChatHistory();
+    
+    // 杈撳叆妗嗗洖杞﹀彂閫?    document.getElementById('aiInput').addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' && !e.shiftKey) {
+            e.preventDefault();
+            handleSendClick();
+        }
+    });
+    
+    // API Key閰嶇疆
+    document.addEventListener('click', (e) => {
+        const popover = document.getElementById('apiKeyPopover');
+        const trigger = document.getElementById('apiKeyTrigger');
+        if (!popover.contains(e.target) && !trigger.contains(e.target)) {
+            popover.classList.remove('show');
+        }
+    });
+});
+
+// ===== 妯″潡瀵艰埅 =====
+function initModuleList() {
+    const list = document.getElementById('moduleList');
+    list.innerHTML = '';
+    
+    // 娣诲姞鐪熼鏍忕洰鍏ュ彛
+    const examItem = document.createElement('li');
+    examItem.className = 'module-item';
+    examItem.innerHTML = `<button class="module-btn exam-nav" onclick="showExamPage()">[鐪熼] 鍘嗗勾鐪熼</button>`;
+    list.appendChild(examItem);
+    
+    // 娣诲姞瀛︿範妯″潡
+    learningModules.forEach((module, index) => {
+        const li = document.createElement('li');
+        li.className = 'module-item';
+        li.innerHTML = `<button class="module-btn" data-index="${index}" onclick="loadModule(${index})">${index + 1}. ${module.title}</button>`;
+        list.appendChild(li);
+    });
+}
+
+function loadModule(index) {
+    currentModuleIndex = index;
+    currentQuizIndex = 0;
+    quizAnswers = {};
+    quizSubmitted = false;
+    
+    // 鏇存柊瀵艰埅鐘舵€?    document.querySelectorAll('.module-btn').forEach(btn => btn.classList.remove('active'));
+    document.querySelector(`.module-btn[data-index="${index}"]`).classList.add('active');
+    
+    // 闅愯棌鍏朵粬椤甸潰
+    document.getElementById('startScreen').style.display = 'none';
+    document.getElementById('examPage').style.display = 'none';
+    document.getElementById('mockExamContainer').classList.remove('active');
+    document.getElementById('examResultPanel').classList.remove('active');
+    document.getElementById('learningContent').style.display = 'block';
+    
+    const module = learningModules[index];
+    document.getElementById('moduleTitle').textContent = module.title;
+    
+    // 娓叉煋鐭ヨ瘑鐐瑰唴瀹?    renderKnowledgeContent(module);
+    
+    // 娓叉煋涔犻
+    renderQuiz(module);
+    
+    // 鏇存柊杩涘害
+    updateProgress();
+    
+    // 鏇存柊AI涓婁笅鏂?    updateAIContext(`姝ｅ湪瀛︿範锛?{module.title}`);
+    
+    // 婊氬姩鍒伴《閮?    document.querySelector('.content-area').scrollTop = 0;
+}
+
+function renderKnowledgeContent(module) {
+    const container = document.getElementById('knowledgeContent');
+    container.innerHTML = '';
+    
+    module.content.forEach(item => {
+        if (item.type === 'text') {
+            const p = document.createElement('p');
+            p.textContent = item.text;
+            container.appendChild(p);
+        } else if (item.type === 'code') {
+            const codeWindow = createCodeWindow(item.title, item.code);
+            container.appendChild(codeWindow);
+        }
+    });
+}
+
+// ===== Python浠ｇ爜灏忕獥鍙?=====
+function createCodeWindow(title, code) {
+    const div = document.createElement('div');
+    div.className = 'python-code-window';
+    
+    // 璇硶楂樹寒
+    const highlightedCode = highlightPythonCode(code);
+    
+    div.innerHTML = `
+        <div class="python-code-header">
+            <div class="python-code-dots">
+                <span></span><span></span><span></span>
+            </div>
+            <span class="python-code-title">${title || 'Python'}</span>
+        </div>
+        <div class="python-code-body">${highlightedCode}</div>
+    `;
+    
+    return div;
+}
+
+function highlightPythonCode(code) {
+    // 绠€鍗曠殑Python璇硶楂樹寒
+    let html = escapeHtml(code);
+    
+    // 娉ㄩ噴
+    html = html.replace(/(#.*$)/gm, '<span class="comment">$1</span>');
+    
+    // 瀛楃涓诧紙澶勭悊鍗曞紩鍙峰拰鍙屽紩鍙凤級
+    html = html.replace(/('(?:[^'\\]|\\.)*')/g, '<span class="string">$1</span>');
+    html = html.replace(/("(?:[^"\\]|\\.)*")/g, '<span class="string">$1</span>');
+    
+    // 鍏抽敭瀛楋紙鎸夐暱搴﹂檷搴忥紝閬垮厤鐭叧閿瓧瑕嗙洊闀垮叧閿瓧涓殑閮ㄥ垎锛?    const keywords = ['nonlocal', 'global', 'lambda', 'yield', 'except', 'finally', 'return', 'import', 'class', 'while', 'break', 'False', 'True', 'None', 'from', 'pass', 'elif', 'else', 'with', 'and', 'not', 'for', 'def', 'try', 'as', 'in', 'is', 'or', 'if'];
+    keywords.forEach(kw => {
+        const regex = new RegExp(`\\b${kw}\\b`, 'g');
+        html = html.replace(regex, `<span class="keyword">${kw}</span>`);
+    });
+    
+    // 鍐呯疆鍑芥暟
+    const builtins = ['print', 'len', 'range', 'input', 'int', 'str', 'float', 'list', 'dict', 'tuple', 'set', 'type', 'sorted', 'sum', 'max', 'min', 'abs', 'round', 'enumerate', 'zip', 'map', 'filter'];
+    builtins.forEach(fn => {
+        const regex = new RegExp(`\\b${fn}\\b`, 'g');
+        html = html.replace(regex, `<span class="builtin">${fn}</span>`);
+    });
+    
+    // 鏁板瓧
+    html = html.replace(/\b(\d+)\b/g, '<span class="number">$1</span>');
+    
+    // 鍑芥暟瀹氫箟
+    html = html.replace(/\bdef\s+([a-zA-Z_][a-zA-Z0-9_]*)\b/g, 'def <span class="function">$1</span>');
+    
+    return html;
+}
+
+function escapeHtml(text) {
+    const div = document.createElement('div');
+    div.textContent = text;
+    return div.innerHTML;
+}
+
+// ===== 澶氭牱鍖栦範棰樻覆鏌?=====
+function renderQuiz(module) {
+    // 绉婚櫎鏃х殑涔犻瀹瑰櫒
+    const oldQuiz = document.querySelector('.quiz-container');
+    if (oldQuiz) oldQuiz.remove();
+    
+    if (!module.quiz || module.quiz.length === 0) return;
+    
+    const quiz = module.quiz[currentQuizIndex];
+    const container = document.createElement('div');
+    container.className = 'quiz-container';
+    
+    let typeLabel = '';
+    switch(quiz.type) {
+        case 'choice': typeLabel = '鍗曢€夐'; break;
+        case 'fill': typeLabel = '濉┖棰?; break;
+        case 'judge': typeLabel = '鍒ゆ柇棰?; break;
+        case 'code': typeLabel = '浠ｇ爜琛ュ叏'; break;
+        default: typeLabel = '涔犻';
+    }
+    
+    let optionsHtml = '';
+    if (quiz.type === 'choice') {
+        optionsHtml = `<div class="options">${quiz.options.map((opt, i) => `
+            <div class="option" data-index="${i}" onclick="selectOption(${i})">
+                <div class="option-label">${String.fromCharCode(65 + i)}</div>
+                <span>${escapeHtml(opt)}</span>
+            </div>
+        `).join('')}</div>`;
+    } else if (quiz.type === 'fill') {
+        optionsHtml = `
+            <div style="margin: 15px 0;">
+                <input type="text" id="fillAnswer" placeholder="璇疯緭鍏ョ瓟妗? 
+                    style="width: 100%; padding: 10px; background: var(--bg-secondary); border: 1px solid var(--border-color); border-radius: 4px; color: var(--text-primary); font-size: 0.9rem;">
+            </div>
+        `;
+    } else if (quiz.type === 'judge') {
+        optionsHtml = `
+            <div class="options">
+                <div class="option" data-index="0" onclick="selectOption(0)">
+                    <div class="option-label">A</div>
+                    <span>姝ｇ‘</span>
+                </div>
+                <div class="option" data-index="1" onclick="selectOption(1)">
+                    <div class="option-label">B</div>
+                    <span>閿欒</span>
+                </div>
+            </div>
+        `;
+    } else if (quiz.type === 'code') {
+        optionsHtml = `
+            <div style="margin: 15px 0;">
+                <div class="python-code-window" style="margin-bottom: 10px;">
+                    <div class="python-code-header">
+                        <div class="python-code-dots"><span></span><span></span><span></span></div>
+                        <span class="python-code-title">琛ュ叏浠ｇ爜</span>
+                    </div>
+                    <div class="python-code-body" style="white-space: pre-wrap;">${highlightPythonCode(quiz.question)}</div>
+                </div>
+                <input type="text" id="codeAnswer" placeholder="澶氫釜绛旀鐢ㄩ€楀彿鍒嗛殧锛屽: answer1,answer2" 
+                    style="width: 100%; padding: 10px; background: var(--bg-secondary); border: 1px solid var(--border-color); border-radius: 4px; color: var(--text-primary); font-size: 0.9rem;">
+            </div>
+        `;
+    }
+    
+    const questionText = quiz.type === 'code' ? '璇疯ˉ鍏ㄤ笂杩颁唬鐮佷腑鐨勭┖缂洪儴鍒嗭細' : quiz.question;
+    
+    container.innerHTML = `
+        <div class="quiz-header">
+            <h4>绔犺妭缁冧範 (${currentQuizIndex + 1}/${module.quiz.length})</h4>
+            <span class="quiz-type">${typeLabel}</span>
+        </div>
+        <div class="question">${escapeHtml(questionText)}</div>
+        ${optionsHtml}
+        <div class="quiz-actions">
+            <button class="btn btn-primary" id="submitQuizBtn" onclick="submitQuiz()">鎻愪氦绛旀</button>
+            <button class="btn" id="nextQuizBtn" onclick="nextQuiz()" style="display:none">涓嬩竴棰?/button>
+            <button class="btn ai-help-btn" onclick="askAIForHelp()">[AI] AI璁茶В</button>
+        </div>
+        <div id="quizResult"></div>
+    `;
+    
+    document.getElementById('contentBody').appendChild(container);
+}
+
+function selectOption(index) {
+    if (quizSubmitted) return;
+    
+    document.querySelectorAll('.option').forEach(opt => opt.classList.remove('selected'));
+    document.querySelector(`.option[data-index="${index}"]`).classList.add('selected');
+    quizAnswers[currentQuizIndex] = index;
+}
+
+function submitQuiz() {
+    if (quizSubmitted) return;
+    
+    const quiz = learningModules[currentModuleIndex].quiz[currentQuizIndex];
+    let userAnswer = quizAnswers[currentQuizIndex];
+    let isCorrect = false;
+    
+    if (quiz.type === 'choice' || quiz.type === 'judge') {
+        if (userAnswer === undefined) {
+            alert('璇峰厛閫夋嫨绛旀');
+            return;
+        }
+        isCorrect = userAnswer === quiz.answer;
+    } else if (quiz.type === 'fill') {
+        const input = document.getElementById('fillAnswer');
+        userAnswer = input.value.trim();
+        if (!userAnswer) {
+            alert('璇疯緭鍏ョ瓟妗?);
+            return;
+        }
+        isCorrect = userAnswer.toLowerCase() === quiz.answer.toLowerCase();
+    } else if (quiz.type === 'code') {
+        const input = document.getElementById('codeAnswer');
+        userAnswer = input.value.trim();
+        if (!userAnswer) {
+            alert('璇疯緭鍏ョ瓟妗?);
+            return;
+        }
+        const answers = quiz.answer.split(',').map(a => a.trim().toLowerCase());
+        const userAnswers = userAnswer.split(',').map(a => a.trim().toLowerCase());
+        isCorrect = answers.every((a, i) => userAnswers[i] === a);
+    }
+    
+    quizSubmitted = true;
+    
+    // 鏄剧ず缁撴灉
+    const resultDiv = document.getElementById('quizResult');
+    resultDiv.className = `result-display ${isCorrect ? 'correct' : 'wrong'}`;
+    resultDiv.innerHTML = `
+        <div class="result-title">${isCorrect ? '鍥炵瓟姝ｇ‘' : '鍥炵瓟閿欒'}</div>
+        <div class="explanation">
+            <strong>姝ｇ‘绛旀锛?/strong>${formatAnswer(quiz)}<br><br>
+            <strong>瑙ｆ瀽锛?/strong>${quiz.explanation}
+        </div>
+    `;
+    
+    // 楂樹寒閫夐」
+    if (quiz.type === 'choice' || quiz.type === 'judge') {
+        document.querySelectorAll('.option').forEach((opt, i) => {
+            if (i === quiz.answer) opt.classList.add('correct');
+            else if (i === userAnswer && !isCorrect) opt.classList.add('wrong');
+        });
+    }
+    
+    document.getElementById('submitQuizBtn').style.display = 'none';
+    document.getElementById('nextQuizBtn').style.display = 'inline-block';
+}
+
+function formatAnswer(quiz) {
+    if (quiz.type === 'choice') {
+        return `${String.fromCharCode(65 + quiz.answer)}. ${quiz.options[quiz.answer]}`;
+    } else if (quiz.type === 'judge') {
+        return quiz.answer ? '姝ｇ‘' : '閿欒';
+    } else {
+        return quiz.answer;
+    }
+}
+
+function nextQuiz() {
+    const module = learningModules[currentModuleIndex];
+    if (currentQuizIndex < module.quiz.length - 1) {
+        currentQuizIndex++;
+        quizAnswers = {};
+        quizSubmitted = false;
+        renderQuiz(module);
+    } else {
+        alert('鎭枩瀹屾垚鏈珷鑺傛墍鏈夌粌涔狅紒');
+    }
+}
+
+function askAIForHelp() {
+    const quiz = learningModules[currentModuleIndex].quiz[currentQuizIndex];
+    const question = quiz.type === 'code' ? '璇疯ˉ鍏ㄤ唬鐮佷腑鐨勭┖缂洪儴鍒? : quiz.question;
+    const prompt = `璇疯缁嗚瑙ｈ繖閬?{quiz.type === 'choice' ? '閫夋嫨棰? : quiz.type === 'fill' ? '濉┖棰? : quiz.type === 'judge' ? '鍒ゆ柇棰? : '浠ｇ爜棰?}锛歕n\n棰樼洰锛?{question}\n\n姝ｇ‘绛旀锛?{formatAnswer(quiz)}\n\n璇风粰鍑鸿缁嗙殑瑙ｉ鎬濊矾鍜岀煡璇嗙偣璁茶В銆俙;
+    
+    sendMessage(prompt);
+}
+
+// ===== 鐪熼鏍忕洰 =====
+function showExamPage() {
+    // 鏇存柊瀵艰埅
+    document.querySelectorAll('.module-btn').forEach(btn => btn.classList.remove('active'));
+    document.querySelector('.module-btn.exam-nav').classList.add('active');
+    
+    // 闅愯棌鍏朵粬椤甸潰
+    document.getElementById('startScreen').style.display = 'none';
+    document.getElementById('learningContent').style.display = 'none';
+    document.getElementById('mockExamContainer').classList.remove('active');
+    document.getElementById('examResultPanel').classList.remove('active');
+    document.getElementById('examPage').style.display = 'block';
+    
+    renderExamList();
+    updateAIContext('姝ｅ湪娴忚鍘嗗勾鐪熼');
+}
+
+function renderExamList() {
+    const container = document.getElementById('examFullpage');
+    
+    let html = `
+        <div class="exam-fullpage-header">
+            <h2>[鐪熼] 鍘嗗勾鐪熼</h2>
+            <div class="exam-stats">
+                <div class="exam-stat-item">璇曞嵎鏁? <span class="exam-stat-value">${examPapers.length}</span></div>
+                <div class="exam-stat-item">鎬婚鏁? <span class="exam-stat-value">${examPapers.reduce((sum, p) => sum + p.totalQuestions, 0)}</span></div>
+            </div>
+        </div>
+        <p style="color: var(--text-secondary); margin-bottom: 20px; font-size: 0.9rem;">
+            閫夋嫨涓€濂楃湡棰樿繘琛岀粌涔狅紝鎴栫偣鍑?妯℃嫙鑰冭瘯"杩涜鍏ㄧ湡妯℃嫙锛堥檺鏃?0鍒嗛挓锛夈€?        </p>
+    `;
+    
+    examPapers.forEach(paper => {
+        html += `
+            <div class="exam-paper-card" onclick="showExamPaper('${paper.id}')">
+                <div class="exam-paper-title">
+                    ${paper.title}
+                    <span class="exam-paper-badge">${paper.totalQuestions}棰?/span>
+                </div>
+                <div class="exam-paper-info">
+                    <span>鏃堕棿: ${paper.duration}鍒嗛挓</span>
+                    <span>鏃ユ湡: ${paper.date}</span>
+                </div>
+                <div class="exam-paper-actions">
+                    <button class="btn btn-primary" onclick="event.stopPropagation(); startMockExam('${paper.id}')">妯℃嫙鑰冭瘯</button>
+                    <button class="btn" onclick="event.stopPropagation(); showExamPaper('${paper.id}')">鏌ョ湅棰樼洰</button>
+                </div>
+            </div>
+        `;
+    });
+    
+    container.innerHTML = html;
+}
+
+function showExamPaper(paperId) {
+    const paper = examPapers.find(p => p.id === paperId);
+    if (!paper) return;
+    
+    currentExamPaper = paper;
+    currentExamQuestionIndex = 0;
+    mockExamAnswers = {};
+    mockExamSubmitted = false;
+    
+    const container = document.getElementById('examFullpage');
+    
+    let html = `
+        <div class="exam-fullpage-header">
+            <h2>${paper.title}</h2>
+            <button class="btn" onclick="showExamPage()">杩斿洖鍒楄〃</button>
+        </div>
+        <div class="exam-year-tabs">
+            <button class="exam-year-tab active" onclick="filterExamQuestions('all')">鍏ㄩ儴</button>
+            <button class="exam-year-tab" onclick="filterExamQuestions('choice')">閫夋嫨棰?/button>
+        </div>
+    `;
+    
+    paper.questions.forEach((q, i) => {
+        html += renderExamQuestion(q, i, false);
+    });
+    
+    container.innerHTML = html;
+    updateAIContext(`姝ｅ湪鏌ョ湅锛?{paper.title}`);
+}
+
+function renderExamQuestion(q, index, isMock) {
+    const typeLabel = q.type === 'choice' ? '閫夋嫨棰? : '鍏朵粬';
+    
+    let optionsHtml = '';
+    if (q.type === 'choice' && q.options) {
+        optionsHtml = `<div class="exam-options-list">${q.options.map((opt, i) => `
+            <div class="exam-option-item" data-q="${index}" data-opt="${i}" onclick="selectExamOption(${index}, ${i})">
+                <span class="exam-opt-label">${String.fromCharCode(65 + i)}</span>
+                <span>${escapeHtml(opt)}</span>
+            </div>
+        `).join('')}</div>`;
+    }
+    
+    return `
+        <div class="exam-question" data-index="${index}">
+            <div class="exam-question-header">
+                <span class="exam-question-num">绗?{index + 1}棰?/span>
+                <span class="exam-question-type">${typeLabel}</span>
+            </div>
+            <div class="exam-question-text">${escapeHtml(q.question)}</div>
+            ${optionsHtml}
+            <button class="exam-answer-toggle" onclick="toggleExamAnswer(${index})">鏌ョ湅绛旀</button>
+            <div class="exam-answer" id="exam-answer-${index}">
+                <div class="exam-answer-label">姝ｇ‘绛旀</div>
+                <div class="exam-answer-content">
+                    ${q.type === 'choice' ? String.fromCharCode(65 + q.answer) + '. ' + q.options[q.answer] : q.answer}
+                    <br><br>
+                    <strong>瑙ｆ瀽锛?/strong>${q.explanation}
+                </div>
+            </div>
+        </div>
+    `;
+}
+
+function selectExamOption(qIndex, optIndex) {
+    if (mockExamSubmitted) return;
+    
+    document.querySelectorAll(`.exam-option-item[data-q="${qIndex}"]`).forEach(opt => opt.classList.remove('selected'));
+    document.querySelector(`.exam-option-item[data-q="${qIndex}"][data-opt="${optIndex}"]`).classList.add('selected');
+    mockExamAnswers[qIndex] = optIndex;
+}
+
+function toggleExamAnswer(index) {
+    const answer = document.getElementById(`exam-answer-${index}`);
+    answer.classList.toggle('show');
+}
+
+function filterExamQuestions(type) {
+    // 绠€鍖栧疄鐜帮紝瀹為檯鍙互鏍规嵁绫诲瀷绛涢€?    document.querySelectorAll('.exam-year-tab').forEach(tab => tab.classList.remove('active'));
+    event.target.classList.add('active');
+}
+
+// ===== 妯℃嫙鑰冭瘯 =====
+function startMockExam(paperId) {
+    const paper = examPapers.find(p => p.id === paperId);
+    if (!paper) return;
+    
+    if (!confirm(`鍗冲皢寮€濮?{paper.title}妯℃嫙鑰冭瘯\n\n鑰冭瘯鏃堕棿锛?{paper.duration}鍒嗛挓\n棰樼洰鏁伴噺锛?{paper.totalQuestions}棰榎n\n鍑嗗濂戒簡鍚楋紵`)) {
+        return;
+    }
+    
+    currentExamPaper = paper;
+    mockExamAnswers = {};
+    mockExamSubmitted = false;
+    examTimeRemaining = paper.duration * 60;
+    
+    // 闅愯棌鍏朵粬椤甸潰
+    document.getElementById('startScreen').style.display = 'none';
+    document.getElementById('learningContent').style.display = 'none';
+    document.getElementById('examPage').style.display = 'none';
+    document.getElementById('examResultPanel').classList.remove('active');
+    document.getElementById('mockExamContainer').classList.add('active');
+    
+    // 娓叉煋棰樼洰
+    const container = document.getElementById('mockExamQuestions');
+    container.innerHTML = paper.questions.map((q, i) => renderMockQuestion(q, i)).join('');
+    
+    // 寮€濮嬭鏃?    startExamTimer();
+    updateAIContext(`姝ｅ湪杩涜妯℃嫙鑰冭瘯锛?{paper.title}`);
+}
+
+function renderMockQuestion(q, index) {
+    const typeLabel = q.type === 'choice' ? '閫夋嫨棰? : '鍏朵粬';
+    
+    let optionsHtml = '';
+    if (q.type === 'choice' && q.options) {
+        optionsHtml = `<div class="mock-options">${q.options.map((opt, i) => `
+            <div class="mock-option" data-q="${index}" data-opt="${i}" onclick="selectMockOption(${index}, ${i})">
+                <div class="mock-opt-label">${String.fromCharCode(65 + i)}</div>
+                <span>${escapeHtml(opt)}</span>
+            </div>
+        `).join('')}</div>`;
+    }
+    
+    return `
+        <div class="mock-question-item" id="mock-q-${index}">
+            <div class="mock-question-header">
+                <span class="mock-question-num">绗?${index + 1} 棰?/span>
+                <span class="mock-question-type">${typeLabel}</span>
+            </div>
+            <div class="mock-question-text">${escapeHtml(q.question)}</div>
+            ${optionsHtml}
+        </div>
+    `;
+}
+
+function selectMockOption(qIndex, optIndex) {
+    if (mockExamSubmitted) return;
+    
+    document.querySelectorAll(`.mock-option[data-q="${qIndex}"]`).forEach(opt => opt.classList.remove('selected'));
+    document.querySelector(`.mock-option[data-q="${qIndex}"][data-opt="${optIndex}"]`).classList.add('selected');
+    mockExamAnswers[qIndex] = optIndex;
+    
+    // 鏇存柊杩涘害
+    updateMockExamProgress();
+}
+
+function updateMockExamProgress() {
+    const answered = Object.keys(mockExamAnswers).length;
+    const total = currentExamPaper.questions.length;
+    document.getElementById('mockExamProgress').textContent = `绗?${Math.max(1, currentExamQuestionIndex + 1)}/${total} 棰?| 宸茬瓟 ${answered}/${total}`;
+}
+
+function startExamTimer() {
+    const timerEl = document.getElementById('examTimer');
+    const timerText = document.getElementById('examTimerText');
+    timerEl.classList.add('show');
+    
+    updateTimerDisplay();
+    
+    examTimerInterval = setInterval(() => {
+        examTimeRemaining--;
+        updateTimerDisplay();
+        
+        if (examTimeRemaining <= 0) {
+            clearInterval(examTimerInterval);
+            submitMockExam();
+        }
+    }, 1000);
+}
+
+function updateTimerDisplay() {
+    const timerEl = document.getElementById('examTimer');
+    const timerText = document.getElementById('examTimerText');
+    
+    const minutes = Math.floor(examTimeRemaining / 60);
+    const seconds = examTimeRemaining % 60;
+    timerText.textContent = `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+    
+    // 璀﹀憡棰滆壊
+    timerEl.classList.remove('warning', 'danger');
+    if (examTimeRemaining <= 300) { // 5鍒嗛挓
+        timerEl.classList.add('danger');
+    } else if (examTimeRemaining <= 600) { // 10鍒嗛挓
+        timerEl.classList.add('warning');
+    }
+}
+
+function submitMockExam() {
+    if (mockExamSubmitted) return;
+    
+    clearInterval(examTimerInterval);
+    mockExamSubmitted = true;
+    
+    // 璁＄畻鍒嗘暟
+    let correct = 0;
+    const total = currentExamPaper.questions.length;
+    
+    currentExamPaper.questions.forEach((q, i) => {
+        if (mockExamAnswers[i] === q.answer) {
+            correct++;
+        }
+    });
+    
+    const score = Math.round((correct / total) * 100);
+    
+    // 鏄剧ず缁撴灉
+    document.getElementById('mockExamContainer').classList.remove('active');
+    document.getElementById('examResultPanel').classList.add('active');
+    document.getElementById('examTimer').classList.remove('show');
+    
+    const scoreEl = document.getElementById('examResultScore');
+    scoreEl.textContent = score;
+    scoreEl.className = `exam-result-score ${score >= 60 ? 'pass' : 'fail'}`;
+    
+    document.getElementById('resultTotal').textContent = total;
+    document.getElementById('resultCorrect').textContent = correct;
+    document.getElementById('resultWrong').textContent = total - correct;
+    
+    updateAIContext(`妯℃嫙鑰冭瘯瀹屾垚锛?{currentExamPaper.title}锛屽緱鍒?${score}鍒哷);
+}
+
+function backToExamList() {
+    document.getElementById('examResultPanel').classList.remove('active');
+    showExamPage();
+}
+
+function reviewMockExam() {
+    // 鏄剧ず璇曞嵎鍜岀瓟妗堝姣?    const container = document.getElementById('examFullpage');
+    
+    let html = `
+        <div class="exam-fullpage-header">
+            <h2>${currentExamPaper.title} - 绛旀瑙ｆ瀽</h2>
+            <button class="btn" onclick="showExamPage()">杩斿洖鍒楄〃</button>
+        </div>
+    `;
+    
+    currentExamPaper.questions.forEach((q, i) => {
+        const userAnswer = mockExamAnswers[i];
+        const isCorrect = userAnswer === q.answer;
+        
+        html += `
+            <div class="exam-question" style="border-color: ${isCorrect ? 'var(--success)' : 'var(--error)'};">
+                <div class="exam-question-header">
+                    <span class="exam-question-num">绗?{i + 1}棰?${isCorrect ? '(姝ｇ‘)' : '(閿欒)'}</span>
+                </div>
+                <div class="exam-question-text">${escapeHtml(q.question)}</div>
+                <div class="exam-answer" style="display: block;">
+                    <div class="exam-answer-label">姝ｇ‘绛旀</div>
+                    <div class="exam-answer-content">
+                        浣犵殑绛旀锛?{userAnswer !== undefined ? String.fromCharCode(65 + userAnswer) : '鏈綔绛?}<br>
+                        姝ｇ‘绛旀锛?{String.fromCharCode(65 + q.answer)}<br><br>
+                        <strong>瑙ｆ瀽锛?/strong>${q.explanation}
+                    </div>
+                </div>
+            </div>
+        `;
+    });
+    
+    container.innerHTML = html;
+    document.getElementById('examResultPanel').classList.remove('active');
+    document.getElementById('examPage').style.display = 'block';
+}
+
+// ===== 瀵艰埅鎺у埗 =====
+function startLearning() {
+    loadModule(0);
+}
+
+function previousModule() {
+    if (currentModuleIndex > 0) {
+        loadModule(currentModuleIndex - 1);
+    }
+}
+
+function nextModule() {
+    if (currentModuleIndex < learningModules.length - 1) {
+        loadModule(currentModuleIndex + 1);
+    } else {
+        alert('鎭枩瀹屾垚鎵€鏈夊涔犳ā鍧楋紒');
+    }
+}
+
+function updateProgress() {
+    const current = currentModuleIndex + 1;
+    const total = learningModules.length;
+    document.getElementById('progressText').textContent = `${current}/${total}`;
+    document.getElementById('progressFill').style.width = `${(current / total) * 100}%`;
+}
+
+function toggleSidebar() {
+    const layout = document.querySelector('.main-layout');
+    isSidebarCollapsed = !isSidebarCollapsed;
+    layout.classList.toggle('sidebar-collapsed', isSidebarCollapsed);
+}
+
+function scrollToTop() {
+    document.querySelector('.content-area').scrollTop = 0;
+}
+
+function scrollToBottom() {
+    const area = document.querySelector('.content-area');
+    area.scrollTop = area.scrollHeight;
+}
+
+// ===== AI鍔熻兘 =====
+function initChat() {
+    if (!currentSessionId || !chatSessions.find(s => s.id === currentSessionId)) {
+        createNewSession();
+    }
+    renderMessages();
+}
+
+function createNewSession() {
+    const session = {
+        id: Date.now().toString(),
+        title: '鏂板璇?,
+        preview: '',
+        timestamp: Date.now(),
+        messages: []
+    };
+    chatSessions.unshift(session);
+    currentSessionId = session.id;
+    currentMessages = [];
+    saveSessions();
+    renderChatHistory();
+    renderMessages();
+    return session;
+}
+
+function loadSession(sessionId) {
+    const session = chatSessions.find(s => s.id === sessionId);
+    if (session) {
+        currentSessionId = sessionId;
+        currentMessages = session.messages || [];
+        localStorage.setItem('currentSessionId', sessionId);
+    } else {
+        createNewSession();
+    }
+}
+
+function saveSessions() {
+    localStorage.setItem('chatSessions', JSON.stringify(chatSessions));
+    localStorage.setItem('currentSessionId', currentSessionId);
+}
+
+function switchAIMode(mode) {
+    aiMode = mode;
+    document.querySelectorAll('.ai-mode-btn').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.mode === mode);
+    });
+    
+    if (mode === 'standalone') {
+        updateAIContext('鐙珛闂瓟妯″紡');
+        document.getElementById('askContentBtn').style.display = 'none';
+    } else {
+        updateAIContext(currentContext || '鍑嗗灏辩华');
+        document.getElementById('askContentBtn').style.display = 'inline-block';
+    }
+}
+
+function updateAIContext(context) {
+    currentContext = context;
+    if (aiMode === 'companion') {
+        document.getElementById('aiContext').textContent = context;
+    }
+}
+
+function askCurrentContent() {
+    const module = learningModules[currentModuleIndex];
+    const question = `鎴戞鍦ㄥ涔?${module.title}"锛岃甯垜鎬荤粨涓€涓嬭繖涓ā鍧楃殑鏍稿績鐭ヨ瘑鐐癸紝骞剁粰鍑轰竴浜涘涔犲缓璁€俙;
+    sendMessage(question);
+}
+
+function handleSendClick() {
+    const input = document.getElementById('aiInput');
+    const message = input.value.trim();
+    if (!message || isWaitingForAI) return;
+    
+    input.value = '';
+    sendMessage(message);
+}
+
+async function sendMessage(message) {
+    if (!message.trim()) return;
+    
+    // 娣诲姞鐢ㄦ埛娑堟伅
+    addMessage('user', message);
+    
+    // 鏇存柊浼氳瘽棰勮
+    const session = chatSessions.find(s => s.id === currentSessionId);
+    if (session) {
+        session.preview = message.substring(0, 50);
+        session.timestamp = Date.now();
+        if (session.title === '鏂板璇?) {
+            session.title = message.substring(0, 20);
+        }
+        saveSessions();
+        renderChatHistory();
+    }
+    
+    // 鏄剧ず鍔犺浇鐘舵€?    isWaitingForAI = true;
+    document.getElementById('aiSendBtn').disabled = true;
+    showLoadingSpinner();
+    
+    try {
+        const response = await callAI(message);
+        hideLoadingSpinner();
+        
+        // 浣跨敤鎵撳瓧鏈烘晥鏋滄樉绀篈I鍥炲
+        typeMessage(response);
+    } catch (error) {
+        hideLoadingSpinner();
+        addMessage('error', `璇锋眰澶辫触锛?{error.message}`);
+        isWaitingForAI = false;
+        document.getElementById('aiSendBtn').disabled = false;
+    }
+}
+
+async function callAI(message) {
+    const apiUrl = window.location.origin + '/proxy/llm';
+    
+    const systemPrompt = `浣犳槸Python鍥涚骇鑰冭瘯瀛︿範鍔╂墜銆傚綋鍓嶅涔犲満鏅細${currentContext || '涓€鑸涔?}銆?
+浣犵殑鑱岃矗锛?1. 瑙ｇ瓟Python缂栫▼闂锛岀壒鍒槸涓嶱ython鍥涚骇鑰冭瘯鐩稿叧鐨勫唴瀹?2. 瑙ｉ噴绠楁硶姒傚康锛堟灇涓俱€侀€掑綊銆佸垎娌汇€佹ā鎷熴€佹帓搴忕瓑锛?3. 甯姪鐞嗚В棰樼洰锛岀粰鍑鸿В棰樻€濊矾
+4. 鎻愪緵浠ｇ爜绀轰緥鍜岃皟璇曞缓璁?
+璇风敤涓枃鍥炵瓟锛屽洖绛旇娓呮櫚銆佹湁鏉＄悊銆傚浜庝唬鐮侀棶棰橈紝璇锋彁渚涘畬鏁寸殑浠ｇ爜绀轰緥銆俙;
+
+    const messages = [
+        { role: 'system', content: systemPrompt },
+        ...currentMessages.slice(-10).map(m => ({
+            role: m.role === 'user' ? 'user' : 'assistant',
+            content: m.content
+        })),
+        { role: 'user', content: message }
+    ];
+    
+    const response = await fetch(apiUrl, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+            model: 'qwen-turbo',
+            messages: messages,
+            max_tokens: 1500,
+            temperature: 0.7
+        })
+    });
+    
+    if (!response.ok) {
+        const error = await response.json();
+        throw new Error(error.message || 'API璇锋眰澶辫触');
+    }
+    
+    const data = await response.json();
+    // 鍏煎涓嶅悓API鍝嶅簲鏍煎紡
+    if (data.choices && data.choices[0] && data.choices[0].message) {
+        return data.choices[0].message.content;
+    }
+    if (data.output && data.output.choices && data.output.choices[0]) {
+        return data.output.choices[0].message.content;
+    }
+    return JSON.stringify(data);
+}
+
+// ===== Markdown娓叉煋 =====
+function renderMarkdown(text) {
+    if (!text) return '';
+    
+    let html = escapeHtml(text);
+    
+    // 浠ｇ爜鍧楋紙鏀寔璇硶楂樹寒锛?    html = html.replace(/```(\w+)?\n([\s\S]*?)```/g, (match, lang, code) => {
+        const highlighted = highlightPythonCode(code.trim());
+        return `<pre class="code-block"><code>${highlighted}</code></pre>`;
+    });
+    
+    // 琛屽唴浠ｇ爜
+    html = html.replace(/`([^`]+)`/g, '<code>$1</code>');
+    
+    // 鏍囬
+    html = html.replace(/^### (.*$)/gim, '<h3>$1</h3>');
+    html = html.replace(/^## (.*$)/gim, '<h2>$1</h2>');
+    html = html.replace(/^# (.*$)/gim, '<h1>$1</h1>');
+    
+    // 绮椾綋
+    html = html.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
+    
+    // 鏂滀綋
+    html = html.replace(/\*(.*?)\*/g, '<em>$1</em>');
+    
+    // 鏃犲簭鍒楄〃
+    html = html.replace(/^\s*[-*+] (.*$)/gim, '<li>$1</li>');
+    html = html.replace(/(<li>.*<\/li>\n?)+/g, '<ul>$&</ul>');
+    html = html.replace(/<\/ul>\s*<ul>/g, '');
+    
+    // 鏈夊簭鍒楄〃
+    html = html.replace(/^\s*\d+\.\s+(.*$)/gim, '<li>$1</li>');
+    
+    // 寮曠敤
+    html = html.replace(/^> (.*$)/gim, '<blockquote>$1</blockquote>');
+    
+    // 鍒嗛殧绾?    html = html.replace(/^---$/gim, '<hr>');
+    
+    // 娈佃惤
+    html = html.replace(/\n\n/g, '</p><p>');
+    html = '<p>' + html + '</p>';
+    
+    // 娓呯悊绌烘钀?    html = html.replace(/<p><\/p>/g, '');
+    html = html.replace(/<p>(<(?:h[1-6]|ul|ol|pre|blockquote|hr)[^>]*>)/g, '$1');
+    html = html.replace(/(<\/(?:h[1-6]|ul|ol|pre|blockquote|hr)>)<\/p>/g, '$1');
+    
+    return html;
+}
+
+// ===== 鎵撳瓧鏈烘晥鏋?=====
+function typeMessage(content) {
+    const messageDiv = document.createElement('div');
+    messageDiv.className = 'message ai';
+    
+    const mdContent = document.createElement('div');
+    mdContent.className = 'md-content';
+    messageDiv.appendChild(mdContent);
+    
+    document.getElementById('aiMessages').appendChild(messageDiv);
+    scrollToBottom();
+    
+    // 淇濆瓨瀹屾暣鍐呭
+    const fullContent = content;
+    let currentIndex = 0;
+    
+    // 浣跨敤requestAnimationFrame瀹炵幇骞虫粦鎵撳瓧鏁堟灉
+    function typeNextChar() {
+        if (currentIndex < fullContent.length) {
+            // 姣忔娓叉煋涓€灏忔锛屾彁楂樻€ц兘
+            const chunk = fullContent.slice(0, currentIndex + 3);
+            mdContent.innerHTML = renderMarkdown(chunk);
+            currentIndex += 3;
+            scrollToBottom();
+            requestAnimationFrame(typeNextChar);
+        } else {
+            // 鎵撳瓧瀹屾垚锛屾覆鏌撳畬鏁村唴瀹?            mdContent.innerHTML = renderMarkdown(fullContent);
+            scrollToBottom();
+            
+            // 淇濆瓨娑堟伅
+            addMessageToSession('ai', fullContent);
+            isWaitingForAI = false;
+            document.getElementById('aiSendBtn').disabled = false;
+        }
+    }
+    
+    requestAnimationFrame(typeNextChar);
+}
+
+function addMessage(role, content) {
+    const message = { role, content, timestamp: Date.now() };
+    currentMessages.push(message);
+    
+    const session = chatSessions.find(s => s.id === currentSessionId);
+    if (session) {
+        session.messages = currentMessages;
+        saveSessions();
+    }
+    
+    if (role !== 'ai') {
+        renderMessages();
+    }
+}
+
+function addMessageToSession(role, content) {
+    const message = { role, content, timestamp: Date.now() };
+    currentMessages.push(message);
+    
+    const session = chatSessions.find(s => s.id === currentSessionId);
+    if (session) {
+        session.messages = currentMessages;
+        saveSessions();
+    }
+}
+
+function renderMessages() {
+    const container = document.getElementById('aiMessages');
+    container.innerHTML = '';
+    
+    if (currentMessages.length === 0) {
+        container.innerHTML = '<div class="message system">AI鍔╂墜宸插氨缁紝闅忔椂涓轰綘瑙ｇ瓟闂<br><br>鎻愮ず锛氱偣鍑诲彸涓婅璁剧疆鎸夐挳閰嶇疆API Key</div>';
+        return;
+    }
+    
+    let lastDate = null;
+    
+    currentMessages.forEach(msg => {
+        const date = new Date(msg.timestamp).toLocaleDateString();
+        if (date !== lastDate) {
+            const timeDiv = document.createElement('div');
+            timeDiv.className = 'chat-timestamp';
+            timeDiv.textContent = date;
+            container.appendChild(timeDiv);
+            lastDate = date;
+        }
+        
+        const div = document.createElement('div');
+        div.className = `message ${msg.role}`;
+        
+        if (msg.role === 'ai') {
+            const mdContent = document.createElement('div');
+            mdContent.className = 'md-content';
+            mdContent.innerHTML = renderMarkdown(msg.content);
+            div.appendChild(mdContent);
+        } else {
+            div.textContent = msg.content;
+        }
+        
+        container.appendChild(div);
+    });
+    
+    scrollToBottom();
+}
+
+function showLoadingSpinner() {
+    const container = document.getElementById('aiMessages');
+    const spinner = document.createElement('div');
+    spinner.className = 'ai-loading-spinner';
+    spinner.id = 'aiLoadingSpinner';
+    spinner.innerHTML = '<div class="spinner"></div>';
+    container.appendChild(spinner);
+    scrollToBottom();
+}
+
+function hideLoadingSpinner() {
+    const spinner = document.getElementById('aiLoadingSpinner');
+    if (spinner) spinner.remove();
+}
+
+function newChat() {
+    createNewSession();
+    updateAIContext('鍑嗗灏辩华');
+}
+
+// ===== 瀵硅瘽鍘嗗彶绠＄悊 =====
+function toggleChatHistory() {
+    const overlay = document.getElementById('chatHistoryOverlay');
+    const panel = document.getElementById('chatHistoryPanel');
+    
+    const isShowing = panel.classList.contains('show');
+    if (isShowing) {
+        overlay.classList.remove('show');
+        panel.classList.remove('show');
+    } else {
+        renderChatHistory();
+        overlay.classList.add('show');
+        panel.classList.add('show');
+    }
+}
+
+function renderChatHistory() {
+    const list = document.getElementById('chatHistoryList');
+    list.innerHTML = '';
+    
+    if (chatSessions.length === 0) {
+        list.innerHTML = '<div style="text-align:center;color:var(--text-muted);padding:20px;">鏆傛棤瀵硅瘽璁板綍</div>';
+        return;
+    }
+    
+    chatSessions.forEach(session => {
+        const item = document.createElement('div');
+        item.className = `chat-history-item ${session.id === currentSessionId ? 'active' : ''}`;
+        item.onclick = () => selectSession(session.id);
+        
+        const time = new Date(session.timestamp).toLocaleString('zh-CN', {
+            month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit'
+        });
+        
+        item.innerHTML = `
+            <button class="chat-history-rename" onclick="event.stopPropagation(); renameSession('${session.id}')" title="閲嶅懡鍚?>[閲嶅懡鍚峕</button>
+            <button class="chat-history-delete" onclick="event.stopPropagation(); deleteChatSession('${session.id}')" title="鍒犻櫎">[鍒犻櫎]</button>
+            <div class="chat-history-item-title">${escapeHtml(session.title)}</div>
+            <div class="chat-history-item-preview">${escapeHtml(session.preview || '鏃犳秷鎭?)}</div>
+            <div class="chat-history-item-time">${time}</div>
+        `;
+        
+        list.appendChild(item);
+    });
+}
+
+function selectSession(sessionId) {
+    loadSession(sessionId);
+    renderMessages();
+    renderChatHistory();
+    toggleChatHistory();
+}
+
+function deleteChatSession(sessionId) {
+    const btn = event.target;
+    
+    if (!btn.classList.contains('confirming')) {
+        btn.classList.add('confirming');
+        btn.textContent = '纭鍒犻櫎';
+        btn.title = '鍐嶆鐐瑰嚮纭鍒犻櫎';
+        
+        setTimeout(() => {
+            btn.classList.remove('confirming');
+            btn.textContent = '[鍒犻櫎]';
+            btn.title = '鍒犻櫎';
+        }, 3000);
+        return;
+    }
+    
+    // 鎵ц鍒犻櫎
+    chatSessions = chatSessions.filter(s => s.id !== sessionId);
+    
+    if (currentSessionId === sessionId) {
+        if (chatSessions.length > 0) {
+            loadSession(chatSessions[0].id);
+        } else {
+            createNewSession();
+        }
+    }
+    
+    saveSessions();
+    renderChatHistory();
+    renderMessages();
+}
+
+function renameSession(sessionId) {
+    const session = chatSessions.find(s => s.id === sessionId);
+    if (!session) return;
+    
+    const titleEl = event.target.closest('.chat-history-item').querySelector('.chat-history-item-title');
+    titleEl.contentEditable = true;
+    titleEl.focus();
+    
+    // 閫変腑鍏ㄩ儴鏂囨湰
+    const range = document.createRange();
+    range.selectNodeContents(titleEl);
+    const sel = window.getSelection();
+    sel.removeAllRanges();
+    sel.addRange(range);
+    
+    function saveRename() {
+        titleEl.contentEditable = false;
+        const newTitle = titleEl.textContent.trim();
+        if (newTitle && newTitle !== session.title) {
+            session.title = newTitle;
+            saveSessions();
+            renderChatHistory();
+        }
+    }
+    
+    titleEl.addEventListener('blur', saveRename, { once: true });
+    titleEl.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+            e.preventDefault();
+            titleEl.blur();
+        }
+    });
+}
+
+function clearAllChatSessions() {
+    if (!confirm('纭畾瑕佸垹闄ゆ墍鏈夊璇濊褰曞悧锛熸鎿嶄綔涓嶅彲鎭㈠銆?)) {
+        return;
+    }
+    
+    chatSessions = [];
+    currentSessionId = null;
+    currentMessages = [];
+    saveSessions();
+    createNewSession();
+    renderChatHistory();
+    renderMessages();
+}
+
+// ===== API Key閰嶇疆 =====
+function toggleApiKeyPopover() {
+    document.getElementById('apiKeyPopover').classList.toggle('show');
+}
+
+function saveApiKey() {
+    const key = document.getElementById('apiKeyInput').value.trim();
+    if (key) {
+        apiKey = key;
+        localStorage.setItem('dashscope_api_key', key);
+        document.getElementById('apiKeyPopover').classList.remove('show');
+        alert('API Key宸蹭繚瀛?);
+    }
+}
+
+// ===== 宸ュ叿鍑芥暟 =====
+function escapeHtml(text) {
+    const div = document.createElement('div');
+    div.textContent = text;
+    return div.innerHTML;
+}
